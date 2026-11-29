@@ -5,6 +5,9 @@ import com.minecolonies.core.colony.buildings.AbstractBuilding;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Tuple;
 import net.minecraft.server.level.ServerLevel;
+import com.minecolonies.api.colony.buildings.IBuilding;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Source Sanctum: the colony's source keeper (Chunk 6) and its Ars Kingdom rules tab
@@ -31,6 +34,22 @@ public class BuildingSourceSanctum extends AbstractBuilding {
     @Override
     public int getMaxBuildingLevel() {
         return 1;
+    }
+
+    /**
+     * The areas whose jars the keeper fills, in priority order: every built Imbuement Hall and Artificer's Hall in the
+     * colony first (their machines take source from the jars nearby, so an empty hall jar stalls crafting), then the Sanctum
+     * itself (storage: 22 jars of 10,000 that would otherwise keep the keeper busy for days).
+     */
+    public List<Tuple<BlockPos, BlockPos>> servedAreas() {
+        List<Tuple<BlockPos, BlockPos>> areas = new ArrayList<>();
+        for (IBuilding other : getColony().getServerBuildingManager().getBuildings().values()) {
+            if ((other instanceof BuildingImbuementHall || other instanceof BuildingArtificerHall) && other.getBuildingLevel() > 0) {
+                areas.add(other.getCorners());
+            }
+        }
+        areas.add(getCorners());
+        return areas;
     }
 
     /** Whether any source jar stands inside the building's bounds (full or not). */

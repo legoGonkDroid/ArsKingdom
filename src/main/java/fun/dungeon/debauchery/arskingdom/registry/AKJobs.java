@@ -8,6 +8,8 @@ import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageSchools;
 import fun.dungeon.debauchery.arskingdom.battlemage.MageSchool;
 import fun.dungeon.debauchery.arskingdom.job.JobArcanist;
+import fun.dungeon.debauchery.arskingdom.job.JobImbuer;
+import fun.dungeon.debauchery.arskingdom.job.JobArtificer;
 import fun.dungeon.debauchery.arskingdom.job.JobSourceKeeper;
 import com.minecolonies.core.colony.jobs.views.CrafterJobView;
 import java.util.EnumMap;
@@ -32,6 +34,20 @@ public final class AKJobs {
             .setJobProducer(JobArcanist::new)
             .setJobViewProducer(() -> CrafterJobView::new)
             .setRegistryName(ArsKingdom.id("arcanist"))
+            .createJobEntry());
+
+    /** The Imbuer (Imbuement Hall): a custom-recipe crafter, keyed {@code imbuer_custom}, running real chambers. */
+    public static final DeferredHolder<JobEntry, JobEntry> IMBUER = JOBS.register("imbuer", () -> new JobEntry.Builder()
+            .setJobProducer(JobImbuer::new)
+            .setJobViewProducer(() -> CrafterJobView::new)
+            .setRegistryName(ArsKingdom.id("imbuer"))
+            .createJobEntry());
+
+    /** The Artificer (Artificer's Hall): a custom-recipe crafter, keyed {@code artificer_custom}, running real apparatuses. */
+    public static final DeferredHolder<JobEntry, JobEntry> ARTIFICER = JOBS.register("artificer", () -> new JobEntry.Builder()
+            .setJobProducer(JobArtificer::new)
+            .setJobViewProducer(() -> CrafterJobView::new)
+            .setRegistryName(ArsKingdom.id("artificer"))
             .createJobEntry());
 
     /** One battlemage job per registered school: {@code ars_kingdom:battlemage_<school>}. */

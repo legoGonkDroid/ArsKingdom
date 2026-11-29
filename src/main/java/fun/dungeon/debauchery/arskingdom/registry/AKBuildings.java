@@ -12,6 +12,10 @@ import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 import fun.dungeon.debauchery.arskingdom.building.BuildingSourceSanctum;
 import fun.dungeon.debauchery.arskingdom.building.BuildingArcanistWorkshop;
 import fun.dungeon.debauchery.arskingdom.building.modules.ArcanistCraftingModule;
+import fun.dungeon.debauchery.arskingdom.building.BuildingImbuementHall;
+import fun.dungeon.debauchery.arskingdom.building.modules.ImbuerCraftingModule;
+import fun.dungeon.debauchery.arskingdom.building.BuildingArtificerHall;
+import fun.dungeon.debauchery.arskingdom.building.modules.ArtificerCraftingModule;
 import com.minecolonies.core.colony.buildings.modules.CraftingWorkerBuildingModule;
 import com.minecolonies.core.colony.buildings.moduleviews.CraftingModuleView;
 import fun.dungeon.debauchery.arskingdom.building.modules.RulesSettingsModule;
@@ -75,6 +79,58 @@ public final class AKBuildings {
                     .setRegistryName(ArsKingdom.id(BuildingArcanistWorkshop.SCHEMATIC))
                     .addBuildingModuleProducer(ARCANIST_WORK)
                     .addBuildingModuleProducer(ARCANIST_CRAFT)
+                    .addBuildingModuleProducer(BuildingModules.SETTINGS_CRAFTER_RECIPE)
+                    .addBuildingModuleProducer(BuildingModules.CRAFT_TASK_VIEW)
+                    .addBuildingModuleProducer(BuildingModules.MIN_STOCK)
+                    .addBuildingModuleProducer(BuildingModules.STATS_MODULE)
+                    .createBuildingEntry());
+
+    /** The Imbuer: Mana (primary: crafting speed), Knowledge (secondary); one per hall. */
+    public static final BuildingEntry.ModuleProducer<CraftingWorkerBuildingModule, WorkerBuildingModuleView> IMBUER_WORK =
+            new BuildingEntry.ModuleProducer<>("ars_kingdom_imbuer_work",
+                    () -> new CraftingWorkerBuildingModule(AKJobs.IMBUER.get(), Skill.Mana, Skill.Knowledge, false, b -> 1),
+                    () -> WorkerBuildingModuleView::new);
+
+    /** The Imbuer's recipes ({@code imbuer_custom}), imported from Ars's imbuement recipes. */
+    public static final BuildingEntry.ModuleProducer<ImbuerCraftingModule, CraftingModuleView> IMBUER_CRAFT =
+            new BuildingEntry.ModuleProducer<>("ars_kingdom_imbuer_craft",
+                    () -> new ImbuerCraftingModule(AKJobs.IMBUER.get()),
+                    () -> CraftingModuleView::new);
+
+    public static final DeferredHolder<BuildingEntry, BuildingEntry> IMBUEMENT_HALL = BUILDINGS.register(BuildingImbuementHall.SCHEMATIC,
+            () -> new BuildingEntry.Builder()
+                    .setBuildingBlock(AKBlocks.IMBUEMENT_HALL.get())
+                    .setBuildingProducer(BuildingImbuementHall::new)
+                    .setBuildingViewProducer(() -> EmptyView::new)
+                    .setRegistryName(ArsKingdom.id(BuildingImbuementHall.SCHEMATIC))
+                    .addBuildingModuleProducer(IMBUER_WORK)
+                    .addBuildingModuleProducer(IMBUER_CRAFT)
+                    .addBuildingModuleProducer(BuildingModules.SETTINGS_CRAFTER_RECIPE)
+                    .addBuildingModuleProducer(BuildingModules.CRAFT_TASK_VIEW)
+                    .addBuildingModuleProducer(BuildingModules.MIN_STOCK)
+                    .addBuildingModuleProducer(BuildingModules.STATS_MODULE)
+                    .createBuildingEntry());
+
+    /** The Artificer: Mana (primary: crafting speed), Dexterity (secondary); one per hall. */
+    public static final BuildingEntry.ModuleProducer<CraftingWorkerBuildingModule, WorkerBuildingModuleView> ARTIFICER_WORK =
+            new BuildingEntry.ModuleProducer<>("ars_kingdom_artificer_work",
+                    () -> new CraftingWorkerBuildingModule(AKJobs.ARTIFICER.get(), Skill.Mana, Skill.Dexterity, false, b -> 1),
+                    () -> WorkerBuildingModuleView::new);
+
+    /** The Artificer's recipes ({@code artificer_custom}), imported from Ars's apparatus recipes. */
+    public static final BuildingEntry.ModuleProducer<ArtificerCraftingModule, CraftingModuleView> ARTIFICER_CRAFT =
+            new BuildingEntry.ModuleProducer<>("ars_kingdom_artificer_craft",
+                    () -> new ArtificerCraftingModule(AKJobs.ARTIFICER.get()),
+                    () -> CraftingModuleView::new);
+
+    public static final DeferredHolder<BuildingEntry, BuildingEntry> ARTIFICER_HALL = BUILDINGS.register(BuildingArtificerHall.SCHEMATIC,
+            () -> new BuildingEntry.Builder()
+                    .setBuildingBlock(AKBlocks.ARTIFICER_HALL.get())
+                    .setBuildingProducer(BuildingArtificerHall::new)
+                    .setBuildingViewProducer(() -> EmptyView::new)
+                    .setRegistryName(ArsKingdom.id(BuildingArtificerHall.SCHEMATIC))
+                    .addBuildingModuleProducer(ARTIFICER_WORK)
+                    .addBuildingModuleProducer(ARTIFICER_CRAFT)
                     .addBuildingModuleProducer(BuildingModules.SETTINGS_CRAFTER_RECIPE)
                     .addBuildingModuleProducer(BuildingModules.CRAFT_TASK_VIEW)
                     .addBuildingModuleProducer(BuildingModules.MIN_STOCK)

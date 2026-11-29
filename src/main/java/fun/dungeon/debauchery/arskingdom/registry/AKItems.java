@@ -24,6 +24,12 @@ public final class AKItems {
     public static final DeferredItem<ItemBlockHut> ARCANIST_WORKSHOP = ITEMS.register(AKBlocks.ARCANIST_WORKSHOP.getId().getPath(),
             () -> new ItemBlockHut(AKBlocks.ARCANIST_WORKSHOP.get(), new Item.Properties()));
 
+    public static final DeferredItem<ItemBlockHut> IMBUEMENT_HALL = ITEMS.register(AKBlocks.IMBUEMENT_HALL.getId().getPath(),
+            () -> new ItemBlockHut(AKBlocks.IMBUEMENT_HALL.get(), new Item.Properties()));
+
+    public static final DeferredItem<ItemBlockHut> ARTIFICER_HALL = ITEMS.register(AKBlocks.ARTIFICER_HALL.getId().getPath(),
+            () -> new ItemBlockHut(AKBlocks.ARTIFICER_HALL.get(), new Item.Properties()));
+
     public static final Map<MageSchool, DeferredItem<ItemBlockHut>> MAGE_TOWERS = new EnumMap<>(MageSchool.class);
 
     static {
@@ -37,6 +43,8 @@ public final class AKItems {
             .displayItems((params, output) -> {
                 output.accept(SOURCE_SANCTUM.get());
                 output.accept(ARCANIST_WORKSHOP.get());
+                output.accept(IMBUEMENT_HALL.get());
+                output.accept(ARTIFICER_HALL.get());
                 MAGE_TOWERS.values().forEach(item -> output.accept(item.get()));
             })
             .build());

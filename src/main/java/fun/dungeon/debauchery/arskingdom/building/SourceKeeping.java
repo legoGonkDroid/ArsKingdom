@@ -46,6 +46,34 @@ public final class SourceKeeping {
         return jars(level, cornerA, cornerB, true);
     }
 
+    /**
+     * Source jars with room inside the boxes. The boxes are in priority order: all jars of the first box (emptiest by
+     * fill fraction first), then the next box's, and so on; a jar in two boxes counts for the first.
+     */
+    public static List<SourceJarTile> jarsWithRoom(ServerLevel level, List<net.minecraft.util.Tuple<BlockPos, BlockPos>> boxes) {
+        List<SourceJarTile> jars = new ArrayList<>();
+        for (var box : boxes) {
+            for (SourceJarTile jar : jars(level, box.getA(), box.getB(), true)) {
+                if (jars.stream().noneMatch(j -> j.getBlockPos().equals(jar.getBlockPos()))) {
+                    jars.add(jar);
+                }
+            }
+        }
+        return jars;
+    }
+
+    /** Whether {@code pos} lies inside any of the boxes. */
+    public static boolean inAny(BlockPos pos, List<net.minecraft.util.Tuple<BlockPos, BlockPos>> boxes) {
+        for (var c : boxes) {
+            if (pos.getX() >= Math.min(c.getA().getX(), c.getB().getX()) && pos.getX() <= Math.max(c.getA().getX(), c.getB().getX())
+                    && pos.getY() >= Math.min(c.getA().getY(), c.getB().getY()) && pos.getY() <= Math.max(c.getA().getY(), c.getB().getY())
+                    && pos.getZ() >= Math.min(c.getA().getZ(), c.getB().getZ()) && pos.getZ() <= Math.max(c.getA().getZ(), c.getB().getZ())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Source jars inside the box (only those with room when {@code withRoomOnly}), emptiest first. */
     public static List<SourceJarTile> jars(ServerLevel level, BlockPos cornerA, BlockPos cornerB, boolean withRoomOnly) {
         AABB box = AABB.encapsulatingFullBlocks(cornerA, cornerB);

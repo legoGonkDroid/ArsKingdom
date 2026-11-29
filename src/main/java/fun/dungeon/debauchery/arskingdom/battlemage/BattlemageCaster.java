@@ -46,11 +46,11 @@ public class BattlemageCaster implements IWrappedCaster {
 
     @Override
     public boolean enoughMana(int totalCost) {
-        return job.getStoredMana() >= totalCost;
+        return job.getStoredMana() >= BattlemageTuning.manaCost(totalCost);
     }
 
     @Override
     public void expendMana(int totalCost) {
-        job.setStoredMana(job.getStoredMana() - totalCost);
+        job.setStoredMana(job.getStoredMana() - BattlemageTuning.manaCost(totalCost));
     }
 }

@@ -25,17 +25,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Tuple;
+import com.minecolonies.core.entity.pathfinding.navigation.EntityNavigationUtils;
 import net.minecraft.world.item.ItemStack;
 
 /**
  * The source keeper's work loop:
  * <ol>
- *   <li>DECIDE: any jar in the Sanctum with room? Fuel in hand? Fuel in the Sanctum? Otherwise request fuel.</li>
+ *   <li>DECIDE: any jar with room in the Sanctum or an Imbuement Hall? Fuel in hand? Fuel in the Sanctum? Otherwise request fuel.</li>
  *   <li>GET_FUEL: walk to the hut and take a stack of fuel from the Sanctum's storage.</li>
  *   <li>FILL_JAR: walk to the target jar and burn one fuel item into it (particles in the jar's dye).</li>
  * </ol>
  * The keeper fills one jar completely before moving on: the target is kept until it is full (or gone), and
- * only then is the next one chosen (the emptiest jar with room).
+ * only then is the next one chosen. Imbuement Hall jars come first (emptiest first), then the Sanctum's; a hall jar
+ * needing source also takes over from a Sanctum jar in progress.
  */
 public class EntityAIWorkSourceKeeper extends AbstractEntityAIInteract<JobSourceKeeper, BuildingSourceSanctum> {
     private enum KeeperState implements IAIState {
@@ -70,9 +72,9 @@ public class EntityAIWorkSourceKeeper extends AbstractEntityAIInteract<JobSource
         return BuildingSourceSanctum.class;
     }
 
+    /** Jars with room in the Sanctum and in the colony's Imbuement Halls. */
     private List<SourceJarTile> jarsWithRoom() {
-        Tuple<BlockPos, BlockPos> corners = building.getCorners();
-        return SourceKeeping.jarsWithRoom((ServerLevel) world, corners.getA(), corners.getB());
+        return SourceKeeping.jarsWithRoom((ServerLevel) world, building.servedAreas());
     }
 
     private boolean hasFuelInHand() {
@@ -90,7 +92,8 @@ public class EntityAIWorkSourceKeeper extends AbstractEntityAIInteract<JobSource
             return IDLE;
         }
         if (hasFuelInHand()) {
-            if (!hasRoom(targetJar)) {
+            // Keep filling the current jar until it is full, unless a higher-priority jar (in a hall) now needs source.
+            if (!hasRoom(targetJar) || (inSanctum(targetJar) && !inSanctum(jars.get(0).getBlockPos()))) {
                 targetJar = jars.get(0).getBlockPos();
             }
             return KeeperState.FILL_JAR;
@@ -106,14 +109,19 @@ public class EntityAIWorkSourceKeeper extends AbstractEntityAIInteract<JobSource
     /** Whether the current target is still a jar with room (so the keeper keeps filling it). */
     private boolean hasRoom(BlockPos pos) {
         return pos != null && world.getBlockEntity(pos) instanceof SourceJarTile jar && jar.getSource() < jar.getMaxSource()
-                && isInsideBuilding(pos);
+                && SourceKeeping.inAny(pos, building.servedAreas());
     }
 
-    private boolean isInsideBuilding(BlockPos pos) {
-        Tuple<BlockPos, BlockPos> c = building.getCorners();
-        return pos.getX() >= Math.min(c.getA().getX(), c.getB().getX()) && pos.getX() <= Math.max(c.getA().getX(), c.getB().getX())
-                && pos.getY() >= Math.min(c.getA().getY(), c.getB().getY()) && pos.getY() <= Math.max(c.getA().getY(), c.getB().getY())
-                && pos.getZ() >= Math.min(c.getA().getZ(), c.getB().getZ()) && pos.getZ() <= Math.max(c.getA().getZ(), c.getB().getZ());
+    private boolean inSanctum(BlockPos pos) {
+        return SourceKeeping.inAny(pos, List.of(building.getCorners()));
+    }
+
+    /**
+     * Walks to a jar. Inside the Sanctum: MineColonies' in-building walk. Elsewhere (a hall's jar): a plain walk, since
+     * the in-building walk keeps the path near the Sanctum and may never reach a hall across the colony.
+     */
+    private boolean walkToJar(BlockPos pos) {
+        return inSanctum(pos) ? walkToWorkPos(pos) : EntityNavigationUtils.walkToPos(worker, pos, 3, true);
     }
 
     private void requestFuel() {
@@ -135,7 +143,7 @@ public class EntityAIWorkSourceKeeper extends AbstractEntityAIInteract<JobSource
         if (targetJar == null || !(world.getBlockEntity(targetJar) instanceof SourceJarTile jar) || jar.getSource() >= jar.getMaxSource()) {
             return DECIDE;
         }
-        if (!walkToWorkPos(targetJar)) {
+        if (!walkToJar(targetJar)) {
             return KeeperState.FILL_JAR;
         }
         int slot = InventoryUtils.findFirstSlotInItemHandlerWith(getInventory(), SourceKeeping::isFuel);

@@ -28,6 +28,8 @@ public final class AKBlockEntities {
         List<Block> blocks = new ArrayList<>();
         blocks.add(AKBlocks.SOURCE_SANCTUM.get());
         blocks.add(AKBlocks.ARCANIST_WORKSHOP.get());
+        blocks.add(AKBlocks.IMBUEMENT_HALL.get());
+        blocks.add(AKBlocks.ARTIFICER_HALL.get());
         AKBlocks.MAGE_TOWERS.values().forEach(block -> blocks.add(block.get()));
         return blocks.toArray(Block[]::new);
     }

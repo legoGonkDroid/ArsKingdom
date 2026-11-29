@@ -18,6 +18,12 @@ import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageUpkeep;
 import fun.dungeon.debauchery.arskingdom.battlemage.SchoolSpells;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageEquipment;
 import fun.dungeon.debauchery.arskingdom.ai.EntityAIBattlemage;
+import fun.dungeon.debauchery.arskingdom.ai.EntityAIWorkImbuer;
+import fun.dungeon.debauchery.arskingdom.imbuement.ImbuementRecipeImporter;
+import fun.dungeon.debauchery.arskingdom.apparatus.ApparatusRecipeImporter;
+import fun.dungeon.debauchery.arskingdom.ai.EntityAIWorkArtificer;
+import fun.dungeon.debauchery.arskingdom.job.JobArtificer;
+import fun.dungeon.debauchery.arskingdom.job.JobImbuer;
 import com.minecolonies.api.colony.interactionhandling.InteractionValidatorRegistry;
 import net.minecraft.network.chat.Component;
 import fun.dungeon.debauchery.arskingdom.registry.AKItems;
@@ -74,6 +80,8 @@ public final class ArsKingdom {
         NeoForge.EVENT_BUS.register(SchoolSpells.class);
         NeoForge.EVENT_BUS.register(BattlemageSpellGuard.class);
         NeoForge.EVENT_BUS.register(ArcanistSourceCosts.class);
+        NeoForge.EVENT_BUS.register(ImbuementRecipeImporter.class);
+        NeoForge.EVENT_BUS.register(ApparatusRecipeImporter.class);
     }
 
     private static void onCommonSetup(FMLCommonSetupEvent event) {
@@ -82,6 +90,23 @@ public final class ArsKingdom {
         // The battlemage's "not allowed to work" message clears itself once it is fully equipped.
         event.enqueueWork(() -> InteractionValidatorRegistry.registerStandardPredicate(
                 Component.translatable(EntityAIBattlemage.NOT_ALLOWED_KEY), BattlemageEquipment::isUnequippedBattlemage));
+        // The Imbuer's "no chamber" / "not enough pedestals" messages clear once it gets past that point.
+        event.enqueueWork(() -> InteractionValidatorRegistry.registerStandardPredicate(
+                Component.translatable(EntityAIWorkImbuer.NO_CHAMBER_KEY),
+                citizen -> citizen.getJob() instanceof JobImbuer job && job.getBlocked() == JobImbuer.Blocked.NO_CHAMBER));
+        event.enqueueWork(() -> InteractionValidatorRegistry.registerStandardPredicate(
+                Component.translatable(EntityAIWorkImbuer.PEDESTALS_KEY),
+                citizen -> citizen.getJob() instanceof JobImbuer job && job.getBlocked() == JobImbuer.Blocked.PEDESTALS));
+        // The Artificer's "no apparatus" / "not enough pedestals" / "not enough source" messages, likewise.
+        event.enqueueWork(() -> InteractionValidatorRegistry.registerStandardPredicate(
+                Component.translatable(EntityAIWorkArtificer.NO_APPARATUS_KEY),
+                citizen -> citizen.getJob() instanceof JobArtificer job && job.getBlocked() == JobArtificer.Blocked.NO_APPARATUS));
+        event.enqueueWork(() -> InteractionValidatorRegistry.registerStandardPredicate(
+                Component.translatable(EntityAIWorkArtificer.PEDESTALS_KEY),
+                citizen -> citizen.getJob() instanceof JobArtificer job && job.getBlocked() == JobArtificer.Blocked.PEDESTALS));
+        event.enqueueWork(() -> InteractionValidatorRegistry.registerStandardPredicate(
+                Component.translatable(EntityAIWorkArtificer.SOURCE_KEY),
+                citizen -> citizen.getJob() instanceof JobArtificer job && job.getBlocked() == JobArtificer.Blocked.SOURCE));
     }
 
     public static ResourceLocation id(String path) {
@@ -97,6 +122,7 @@ public final class ArsKingdom {
     private static void onConfigReload(ModConfigEvent.Reloading event) {
         if (event.getConfig().getSpec() == AKConfig.SPEC) {
             ColonyDye.reload();
+            SchoolSpells.invalidate();                  // battlemage spell tuning may have changed
             // Reloads arrive on the config watcher thread: re-sweep from the server thread.
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
             if (server != null) {

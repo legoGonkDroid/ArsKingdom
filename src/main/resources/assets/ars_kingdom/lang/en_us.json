@@ -51,5 +51,18 @@
   "com.ars_kingdom.building.arcanistworkshop": "Arcanist Workshop",
   "com.ars_kingdom.building.arcanistworkshop.desc": "An Arcanist crafts spellbooks, paying part of each craft in source from the jars inside the workshop.",
   "com.ars_kingdom.job.arcanist": "Arcanist",
-  "com.ars_kingdom.gui.visiblestatus.needs_source": "Needs source"
+  "com.ars_kingdom.gui.visiblestatus.needs_source": "Needs source",
+  "block.ars_kingdom.blockhutimbuementhall": "Imbuement Hall",
+  "com.ars_kingdom.building.imbuementhall": "Imbuement Hall",
+  "com.ars_kingdom.building.imbuementhall.desc": "An Imbuer runs the hall's real Imbuement Chambers: catalysts on the pedestals, the reagent in the chamber, source from the jars beside it.",
+  "com.ars_kingdom.job.imbuer": "Imbuer",
+  "com.ars_kingdom.interaction.imbuer.nochamber": "This hall has no Imbuement Chamber for me to work.",
+  "com.ars_kingdom.interaction.imbuer.pedestals": "None of this hall's Imbuement Chambers has enough Arcane Pedestals around it for this recipe.",
+  "block.ars_kingdom.blockhutartificerhall": "Artificer's Hall",
+  "com.ars_kingdom.building.artificerhall": "Artificer's Hall",
+  "com.ars_kingdom.building.artificerhall.desc": "An Artificer runs the hall's real Enchanting Apparatus: items on the pedestals, the reagent in the apparatus, source from the jars nearby.",
+  "com.ars_kingdom.job.artificer": "Artificer",
+  "com.ars_kingdom.interaction.artificer.noapparatus": "This hall has no Enchanting Apparatus on an Arcane Core for me to work.",
+  "com.ars_kingdom.interaction.artificer.pedestals": "None of this hall's Enchanting Apparatuses has enough Arcane Pedestals around it for this recipe.",
+  "com.ars_kingdom.interaction.artificer.source": "The jars near the Enchanting Apparatus don't hold enough source for this recipe. I'll wait."
 }

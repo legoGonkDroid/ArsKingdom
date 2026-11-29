@@ -16,6 +16,8 @@ import com.hollingsworth.arsnouveau.common.spell.effect.EffectHarm;
 import com.hollingsworth.arsnouveau.common.spell.effect.EffectIgnite;
 import com.hollingsworth.arsnouveau.common.spell.effect.EffectFreeze;
 import com.hollingsworth.arsnouveau.common.spell.effect.EffectKnockback;
+import com.hollingsworth.arsnouveau.common.spell.effect.EffectHeal;
+import com.hollingsworth.arsnouveau.common.spell.method.MethodSelf;
 import com.hollingsworth.arsnouveau.common.spell.method.MethodProjectile;
 import fun.dungeon.debauchery.arskingdom.compat.ArsDecoBridge;
 import java.util.ArrayList;
@@ -39,12 +41,20 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
  *   Amplify on Crush.</li>
  *   <li>Purple: Harm + Amplify (highest raw arcane damage), one more Amplify per tier.</li>
  * </ul>
- * Glyph configs are read when a spell is first built, so the cache is cleared on server start.
+ * Every attack also gets {@link BattlemageTuning#bonusAmplify()} extra Amplify on its Harm (config), and costs the
+ * battlemage {@link BattlemageTuning#manaCostMultiplier()} of Ars's mana cost.
+ *
+ * <p>The heal spell (Self + Heal + one Amplify per tier above 1) is cast below
+ * {@link BattlemageTuning#healBelow()} health. Heal is a tier-2 glyph; battlemages may use it at every tier.
+ *
+ * <p>Glyph and Ars Kingdom configs are read when a spell is first built, so the cache is cleared on server start and
+ * on config reload.
  */
 public final class SchoolSpells {
     public static final int MAX_TIER = 3;
 
     private static final Map<MageSchool, Spell[]> CACHE = new EnumMap<>(MageSchool.class);
+    private static final Spell[] HEAL_CACHE = new Spell[MAX_TIER];
 
     private SchoolSpells() {
     }
@@ -62,10 +72,38 @@ public final class SchoolSpells {
     /** Mana an emulated bolt costs (the fallback when no Ars spell can be cast). */
     public static final int BOLT_MANA = 10;
 
-    /** Mana one battlemage attack needs at this tier: the spell's cost, or the emulated bolt's. */
+    /** Mana one battlemage attack needs at this tier: the spell's cost (scaled by the config), or the emulated bolt's. */
     public static int attackCost(MageSchool school, int tier) {
         Spell spell = get(school, tier);
-        return spell.isEmpty() ? BOLT_MANA : spell.getCost();
+        return spell.isEmpty() ? BOLT_MANA : BattlemageTuning.manaCost(spell.getCost());
+    }
+
+    /** Health the fallback heal restores when the Ars heal spell can't be cast. */
+    public static float fallbackHeal(int tier) {
+        return 3.0f * Math.max(1, Math.min(MAX_TIER, tier));
+    }
+
+    /** The self-heal spell for {@code tier}: Self + Heal + one Amplify per tier above 1. Empty if Self or Heal is disabled. */
+    public static synchronized Spell heal(int tier) {
+        int t = Math.max(1, Math.min(MAX_TIER, tier));
+        if (HEAL_CACHE[t - 1] == null) {
+            List<AbstractSpellPart> parts = new ArrayList<>();
+            parts.add(MethodSelf.INSTANCE);
+            parts.add(EffectHeal.INSTANCE);
+            amplify(parts, t - 1);
+            boolean usable = MethodSelf.INSTANCE.isEnabled() && EffectHeal.INSTANCE.isEnabled();
+            if (usable && !AugmentAmplify.INSTANCE.isEnabled()) {
+                parts.removeIf(p -> p == AugmentAmplify.INSTANCE);
+            }
+            HEAL_CACHE[t - 1] = usable ? new Spell(parts).withName("Battlemage heal (tier " + t + ")") : new Spell();
+        }
+        return HEAL_CACHE[t - 1];
+    }
+
+    /** Mana the self-heal costs at this tier. */
+    public static int healCost(int tier) {
+        Spell spell = heal(tier);
+        return spell.isEmpty() ? BOLT_MANA * 2 : BattlemageTuning.manaCost(spell.getCost());
     }
 
     /** The full recipe before filtering by tier and enabled glyphs. */
@@ -79,7 +117,7 @@ public final class SchoolSpells {
                     parts.add(AugmentExtendTime.INSTANCE);
                 }
                 parts.add(EffectHarm.INSTANCE);
-                amplify(parts, tier - 1);
+                amplify(parts, tier - 1 + BattlemageTuning.bonusAmplify());
             }
             case BLUE -> {
                 parts.add(EffectFreeze.INSTANCE);
@@ -87,7 +125,7 @@ public final class SchoolSpells {
                     parts.add(AugmentExtendTime.INSTANCE);
                 }
                 parts.add(EffectHarm.INSTANCE);
-                amplify(parts, tier - 1);
+                amplify(parts, tier - 1 + BattlemageTuning.bonusAmplify());
             }
             case GREEN -> {
                 if (tier >= 2) {
@@ -96,11 +134,11 @@ public final class SchoolSpells {
                 }
                 parts.add(EffectKnockback.INSTANCE);
                 parts.add(EffectHarm.INSTANCE);
-                amplify(parts, tier - 1);
+                amplify(parts, tier - 1 + BattlemageTuning.bonusAmplify());
             }
             case PURPLE -> {
                 parts.add(EffectHarm.INSTANCE);
-                amplify(parts, tier);
+                amplify(parts, tier + BattlemageTuning.bonusAmplify());
             }
         }
         return parts;
@@ -165,6 +203,7 @@ public final class SchoolSpells {
     /** Glyph configs may have changed: rebuild spells on next use. */
     public static synchronized void invalidate() {
         CACHE.clear();
+        java.util.Arrays.fill(HEAL_CACHE, null);
     }
 
     @SubscribeEvent

@@ -27,6 +27,10 @@ import com.minecolonies.core.entity.pathfinding.pathresults.PathResult;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageCaster;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageEquipment;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageGear;
+import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageTuning;
+import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageUpkeep;
+import com.minecolonies.api.entity.ai.statemachine.states.IState;
+import net.minecraft.core.BlockPos;
 import fun.dungeon.debauchery.arskingdom.battlemage.MageSchool;
 import fun.dungeon.debauchery.arskingdom.battlemage.SchoolSpells;
 import fun.dungeon.debauchery.arskingdom.job.JobBattlemage;
@@ -45,6 +49,13 @@ import net.minecraft.world.phys.Vec3;
  * cast pipeline ({@link SpellResolver#onCast}) with the battlemage as caster and its own mana pool. Targeting, movement
  * and persecution follow MineColonies' druid and ranger AIs. If the spell can't be cast (e.g. its glyphs are disabled
  * in Ars's config), an emulated bolt in the school's color is fired instead.
+ *
+ * <p>Tactics ({@link BattlemageTuning}, server config {@code [battlemage]}):
+ * <ul>
+ *   <li>Below {@code heal_below} health it casts its self-heal instead of attacking.</li>
+ *   <li>Out of mana for an attack it falls back to its tower (whose jars refill it) and returns at {@code resume_mana}.</li>
+ *   <li>It steps back from any enemy closer than {@code kite_distance}, unless it is holding a position.</li>
+ * </ul>
  */
 public class BattlemageCombatAI extends AttackMoveAI<EntityCitizen> {
     private static final double XP_PER_CAST = 0.05;
@@ -53,12 +64,19 @@ public class BattlemageCombatAI extends AttackMoveAI<EntityCitizen> {
     private final JobBattlemage<?> job;
     private final PathingOptions combatPathingOptions = new PathingOptions();
 
+    /** What a battlemage does on its turn. */
+    public enum Action { ATTACK, HEAL, RETREAT }
+
+    /** Falling back to the tower to refill mana. */
+    private boolean retreating;
+
     public BattlemageCombatAI(EntityCitizen owner, ITickRateStateMachine stateMachine, EntityAIBattlemage<?> parentAI, JobBattlemage<?> job) {
         super(owner, stateMachine);
         stateMachine.addTransitionGroup(BehaviourStateGroup.GUARD_ABORT_AND_FIGHT,
                 new TickingTransition<>(this::checkForTarget, () -> CombatAIStates.ATTACKING, 5).withName("busy_checkTarget"));
         stateMachine.addTransitionGroup(BehaviourStateGroup.GUARD_ABORT_AND_FIGHT,
                 new TickingTransition<>(this::searchNearbyTarget, () -> CombatAIStates.ATTACKING, 80).withName("busy_searchTarget"));
+        stateMachine.addTransition(new TickingTransition<>(CombatAIStates.ATTACKING, () -> true, this::tactics, 5));
         this.parentAI = parentAI;
         this.job = job;
         combatPathingOptions.setEnterDoors(true);
@@ -86,20 +104,81 @@ public class BattlemageCombatAI extends AttackMoveAI<EntityCitizen> {
         return SchoolSpells.attackCost(school(), tier());
     }
 
-    /** Fully equipped and with enough mana for one attack. */
+    /**
+     * Fully equipped. Mana is checked per turn ({@link #doAttack}), so a battlemage out of mana stays in combat and
+     * retreats rather than standing idle next to the enemy.
+     */
     @Override
     public boolean canAttack() {
         var building = user.getCitizenData().getWorkBuilding();
-        return building != null && BattlemageEquipment.isFullyEquipped(user.getInventoryCitizen(), building.getMaxEquipmentLevel())
-                && job.getStoredMana() >= attackCost();
+        return building != null && BattlemageEquipment.isFullyEquipped(user.getInventoryCitizen(), building.getMaxEquipmentLevel());
+    }
+
+    public boolean isRetreating() {
+        return retreating;
+    }
+
+    /** The turn's choice: heal when hurt and it can pay for it, retreat when it can't pay for an attack, else attack. */
+    public static Action chooseAction(float health, float maxHealth, double mana, int attackCost, int healCost, double healBelow) {
+        if (health < maxHealth * healBelow && mana >= healCost) {
+            return Action.HEAL;
+        }
+        return mana >= attackCost ? Action.ATTACK : Action.RETREAT;
+    }
+
+    private boolean holdingPosition() {
+        return guardBuilding().getTask().equals("com.minecolonies.core.guard.setting.guard");
+    }
+
+    /** Mana at which a retreating battlemage goes back to fighting. */
+    private double resumeMana() {
+        var building = user.getCitizenData().getWorkBuilding();
+        double max = building == null ? 0 : BattlemageUpkeep.maxMana(user.getInventoryCitizen(), building.getMaxEquipmentLevel());
+        return Math.max(attackCost() * 2.0, max * BattlemageTuning.resumeMana());
+    }
+
+    /** Every 5 ticks in combat: start or end a retreat, and keep enemies at a distance. */
+    private IState tactics() {
+        if (target == null || !canAttack()) {
+            return null;
+        }
+        if (!retreating && job.getStoredMana() < attackCost()) {
+            retreating = true;
+            moveInAttackPosition(target);
+        }
+        if (retreating) {
+            if (job.getStoredMana() >= Math.min(resumeMana(), BattlemageUpkeep.maxMana(user.getInventoryCitizen(),
+                    user.getCitizenData().getWorkBuilding().getMaxEquipmentLevel()))) {
+                retreating = false;
+            } else if (user.getNavigation().isDone() && user.blockPosition().distSqr(towerPos()) > 6 * 6) {
+                moveInAttackPosition(target);
+            }
+            return null;
+        }
+        if (user.distanceTo(target) < BattlemageTuning.kiteDistance() && !holdingPosition() && user.getNavigation().isDone()) {
+            EntityNavigationUtils.walkAwayFrom(user, target.blockPosition(), BattlemageTuning.kiteDistance() + 2, getCombatMovementSpeed());
+        }
+        return null;
+    }
+
+    private BlockPos towerPos() {
+        return user.getCitizenData().getWorkBuilding().getPosition();
     }
 
     @Override
     protected void doAttack(LivingEntity target) {
-        if (user.distanceToSqr(target) < 7.0) {
-            if (user.getRandom().nextInt(3) == 0 && !guardBuilding().getTask().equals("com.minecolonies.core.guard.setting.guard")) {
-                EntityNavigationUtils.walkAwayFrom(user, target.blockPosition(), (int) (getAttackDistance() / 2.0), getCombatMovementSpeed());
-            }
+        Action action = chooseAction(user.getHealth(), user.getMaxHealth(), job.getStoredMana(), attackCost(),
+                SchoolSpells.healCost(tier()), BattlemageTuning.healBelow());
+        if (action == Action.HEAL) {
+            castHeal();
+            return;
+        }
+        if (retreating || action == Action.RETREAT) {
+            retreating = true;
+            return;
+        }
+        if (user.distanceTo(target) < BattlemageTuning.kiteDistance() && !holdingPosition()) {
+            EntityNavigationUtils.walkAwayFrom(user, target.blockPosition(), BattlemageTuning.kiteDistance() + 2, getCombatMovementSpeed());
         } else {
             user.getNavigation().stop();
         }
@@ -116,6 +195,22 @@ public class BattlemageCombatAI extends AttackMoveAI<EntityCitizen> {
         }
         target.setLastHurtByMob(user);
         user.getCitizenExperienceHandler().addExperience(XP_PER_CAST);
+    }
+
+    /** Ars Heal on itself; if the spell can't be cast (glyph disabled), a plain heal for the same mana. */
+    private void castHeal() {
+        user.swing(InteractionHand.MAIN_HAND);
+        int tier = tier();
+        Spell heal = SchoolSpells.heal(tier);
+        boolean cast = false;
+        if (!heal.isEmpty()) {
+            SpellContext context = new SpellContext(user.level(), heal, user, new BattlemageCaster(user, job), user.getMainHandItem());
+            cast = new SpellResolver(context).withSilent(true).onCast(user.getMainHandItem(), user.level());
+        }
+        if (!cast && job.getStoredMana() >= SchoolSpells.healCost(tier)) {
+            job.setStoredMana(job.getStoredMana() - SchoolSpells.healCost(tier));
+            user.heal(SchoolSpells.fallbackHeal(tier));
+        }
     }
 
     /** Points the battlemage straight at the target's middle: Ars launches the projectile along its look. */
@@ -150,7 +245,7 @@ public class BattlemageCombatAI extends AttackMoveAI<EntityCitizen> {
             level.sendParticles(particle, p.x, p.y, p.z, 1, 0, 0, 0, 0);
         }
         int tier = tier();
-        float damage = 4.0f + 2.0f * tier + (school() == MageSchool.PURPLE ? 2.0f : 0f);
+        float damage = 4.0f + 2.0f * tier + 2.0f * BattlemageTuning.bonusAmplify() + (school() == MageSchool.PURPLE ? 2.0f : 0f);
         target.hurt(level.damageSources().indirectMagic(user, user), damage);
         switch (school()) {
             case RED -> target.igniteForSeconds(2 + tier);
@@ -165,11 +260,10 @@ public class BattlemageCombatAI extends AttackMoveAI<EntityCitizen> {
         return (AbstractBuildingGuards) user.getCitizenData().getWorkBuilding();
     }
 
-    /** Focus shortens the pause between casts (60 → 30 ticks). */
+    /** Focus shortens the pause between casts (config {@code attack_delay}, down to half of it). */
     @Override
     protected int getAttackDelay() {
-        int focus = user.getCitizenData().getCitizenSkillHandler().getLevel(school().secondarySkill());
-        return Math.max(30, 60 - focus / 2);
+        return BattlemageTuning.attackDelay(user.getCitizenData().getCitizenSkillHandler().getLevel(school().secondarySkill()));
     }
 
     /** Like the ranger: 10 + tower level, more with Mana, more when holding a position. */
@@ -193,7 +287,11 @@ public class BattlemageCombatAI extends AttackMoveAI<EntityCitizen> {
     @Override
     protected PathResult moveInAttackPosition(LivingEntity target) {
         PathResult result;
-        if (BlockPosUtil.getDistanceSquared(target.blockPosition(), user.blockPosition()) <= 4.0) {
+        if (retreating) {
+            PathJobMoveToLocation job = new PathJobMoveToLocation(user.level(), PathfindingUtils.prepareStart(user), towerPos(), 200, user);
+            result = ((MinecoloniesAdvancedPathNavigate) user.getNavigation()).setPathJob(job, null, getCombatMovementSpeed(), true);
+            job.setPathingOptions(combatPathingOptions);
+        } else if (BlockPosUtil.getDistanceSquared(target.blockPosition(), user.blockPosition()) <= 4.0) {
             PathJobMoveAwayFromLocation job = new PathJobMoveAwayFromLocation(user.level(), PathfindingUtils.prepareStart(target),
                     target.blockPosition(), 7, (int) user.getAttribute(Attributes.FOLLOW_RANGE).getValue(), user);
             result = ((MinecoloniesAdvancedPathNavigate) user.getNavigation()).setPathJob(job, null, getCombatMovementSpeed(), true);

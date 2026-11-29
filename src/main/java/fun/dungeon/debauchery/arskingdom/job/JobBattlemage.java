@@ -1,6 +1,7 @@
 package fun.dungeon.debauchery.arskingdom.job;
 
 import com.minecolonies.api.client.render.modeltype.ModModelTypes;
+import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageTuning;
 import com.minecolonies.api.colony.ICitizenData;
 import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
 import com.minecolonies.api.util.constant.CitizenConstants;
@@ -57,12 +58,12 @@ public abstract class JobBattlemage<J extends JobBattlemage<J>> extends Abstract
         return new EntityAIBattlemage<>((J) this);
     }
 
-    /** Health grows with Mana, as for the druid. */
+    /** Health grows with the school's primary skill (Mana), as the Knight's does with Stamina: skill + 15. */
     @Override
     public void onLevelUp() {
         getCitizen().getEntity().ifPresent(citizen -> {
             AttributeModifier health = new AttributeModifier(CitizenConstants.GUARD_HEALTH_MOD_LEVEL_NAME,
-                    getCitizen().getCitizenSkillHandler().getLevel(getSchool().primarySkill()) / 2.0 + 12.0,
+                    BattlemageTuning.bonusHealth(getCitizen().getCitizenSkillHandler().getLevel(getSchool().primarySkill())),
                     AttributeModifier.Operation.ADD_VALUE);
             AttributeModifierUtils.addHealthModifier(citizen, health);
         });

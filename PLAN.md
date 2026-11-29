@@ -769,6 +769,33 @@ Each chunk below can be built and tested on its own. Do them in order, and finis
   - [x] For every school, the hut, the build, the robes, the book and the spells all match.
   - [x] The four towers placed next to Archwood's guard tower and barracks look like part of the same pack.
 
+### Battlemage strength pass (user request, 2026-11-28)
+Battlemages were dying to single zombies (log: "The Blue Battlemage … was slain by Zombie!"). Causes: out of mana they
+stood still and didn't fight (MineColonies' combat AI just re-targets when `canAttack()` is false); about 1.7 damage per
+second at tier 1; they stepped back only one time in three, and only within about 2.6 blocks; and they had the Druid's
+health formula. Tunables are in the server config `[battlemage]` (`BattlemageTuning`); spells rebuild on config reload.
+- [x] **Retreat when out of mana:** `canAttack()` now only checks gear. Each turn `chooseAction` picks heal, attack or
+  retreat. A retreating battlemage paths to its tower (whose jars refill it within 10 blocks) and returns to the fight at
+  `resume_mana` (default 50%) of max mana, or at least two attacks' worth.
+- [x] **Kiting:** it steps back from any enemy closer than `kite_distance` (6) on every turn and every 5 ticks, unless the
+  tower is set to hold a position.
+- [x] **Self-heal:** below `heal_below` (50%) health it casts Self + Heal (+1 Amplify per tier above 1) instead of
+  attacking. Heal is a tier-2 glyph; battlemages may use it at every tier. If Ars can't cast it, it falls back to a plain
+  3 × tier heal for the same mana.
+- [x] **More damage:** `bonus_amplify` (1) extra Amplify on every attack's Harm (+2 damage); `attack_delay` 40 ticks
+  (was 60), with Focus shortening it down to half. Spell mana costs are multiplied by `mana_cost_multiplier` (0.5), so
+  the stronger spells don't send them home every few casts.
+- [x] **More health:** the Knight's formula: primary skill (Mana) + 15, instead of Mana/2 + 12. Existing battlemages
+  get it the next time they load.
+- [x] **Test (gametest):** `BattlemageTacticsTests`: the turn choice; tuning defaults (an Amplify on every school and
+  tier, half mana cost, cast delays, health bonus); the heal spell's shape at each tier, and a real cast heals the caster
+  and spends the halved cost.
+- [ ] **Test (in game):**
+  - [ ] A tier 1 battlemage beats a single zombie without dying.
+  - [ ] Out of mana, it walks back to its tower, refills from the jars and goes back out.
+  - [ ] Below half health it heals itself (Ars heal particles) and carries on.
+  - [ ] It keeps its distance from melee mobs, except when the tower holds a position.
+
 ### Chunk 11: Arcanist Workshop
 - [x] Hut, `JobArcanist`, `EntityAIWorkArcanist`, and the custom crafting module (crafter key `arcanist_custom`).
   - `BlockHutArcanistWorkshop` / `BuildingArcanistWorkshop` (id `ars_kingdom:arcanistworkshop`, max level 1 until more blueprints exist), modules `ars_kingdom_arcanist_work` (`CraftingWorkerBuildingModule`, Mana/Focus, one Arcanist), `ars_kingdom_arcanist_craft` (`ArcanistCraftingModule`, a `Custom` crafting module), `SETTINGS_CRAFTER_RECIPE` (as MineColonies' own crafters), `CRAFT_TASK_VIEW`, `MIN_STOCK`, `STATS_MODULE`. `JobArcanist` is an `AbstractJobCrafter` with MineColonies' `CrafterJobView`.
@@ -782,41 +809,157 @@ Each chunk below can be built and tested on its own. Do them in order, and finis
 - [x] **Test (gametest, added while chasing in-game reports):** `HiringTests` builds a throwaway colony: hiring, firing and auto-hiring work in the Arcanist Workshop, Source Sanctum and a Mage Tower; a tower's tier-1 spellbook `Tool` request goes to the Arcanist's `PublicWorkerCraftingRequestResolver`, and a request posted before the workshop existed (held by the retrying resolver) moves to it once the workshop has its recipes.
 - [x] **Bug (found in game, 2026-11-25): the Arcanist never collected ingredients from its hut.** MineColonies registers the hut inventory capability (`Capabilities.ItemHandler.BLOCK`) only for its own block entity types; a worker's "take materials from the hut" goes through that capability, so our huts looked empty and the Arcanist looped in `GATHERING_REQUIRED_MATERIALS` forever. Fixed: `AKBlockEntities.registerCapabilities` registers it for our hut type (this also affects couriers and every other hut of ours). `HiringTests.arcanistCraftsSpellbook` spawns a real Arcanist: it gathers the book and iron tools from the hut, pays 500 source from a jar in the workshop's bounds and crafts the novice book into the workshop; `hireAndFire` asserts every hut exposes the capability.
 - [x] **Test (build):** the overlap check passes (51 Archwood outputs, no duplicates), and its self-test fails a deliberate duplicate (Arcanist robes) as it should.
-- [ ] **Test (in game):**
-  - [ ] The workshop builds; an Arcanist is hired.
-  - [ ] The recipes appear in the hut's recipe list. They do not show in EMI, because the EMI addon doesn't display crafter recipes.
-  - [ ] Crafting waits until the jars hold enough source (showing "Needs source") and then drains them.
-  - [ ] Crafted spellbooks, and Arcanist armor from Archwood's Fletcher (after its Ars Crafting Recipes research), are undyed until a battlemage equips them.
-  - [ ] A Mage Tower's book request is filled by the Arcanist.
+- [x] **Test (in game):** (all passed, user, 2026-11-28)
+  - [x] The workshop builds; an Arcanist is hired.
+  - [x] The recipes appear in the hut's recipe list. They do not show in EMI, because the EMI addon doesn't display crafter recipes.
+  - [x] Crafting waits until the jars hold enough source (showing "Needs source") and then drains them.
+  - [x] Crafted spellbooks, and Arcanist armor from Archwood's Fletcher (after its Ars Crafting Recipes research), are undyed until a battlemage equips them.
+  - [x] A Mage Tower's book request is filled by the Arcanist.
 
 ### Chunk 12: Imbuement Hall
-- [ ] `ArsMachineModule`: register chamber, apparatus, pedestal and jar positions from blueprint placement, save them, and prune positions whose block is gone.
-- [ ] `ArsRecipeImporter`: on `CustomRecipesReloadedEvent`, turn imbuement recipes into `imbuer_custom` CustomRecipes. Catalysts come back as secondary outputs, and the minimum level comes from source cost and pedestal count. Check that clients receive them; fall back to generated JSON if they don't.
-- [ ] Hut, `JobImbuer`, and `EntityAIWorkImbuer`: drive the real chamber (catalysts on pedestals, then reagent, then wait, then retrieve), run up to N chambers in parallel, and show the "no chamber" and "not enough pedestals" interactions.
-- [ ] Sanctum keeper also tops up the jars in this hall.
-- [ ] `ArsRecipeImporter` skips outputs that already have an `archwoodcollective` crafter recipe (`skip_archwood_duplicates`, default on).
-- [ ] **Blueprints:** scan `imbuementhall1..3`, in the Archwood Collective style. Use Archwood's `enchanter` and `alchemist` as size references only.
-- [ ] **Test (gametest):** the importer turns a known imbuement recipe into the expected `CustomRecipe` (inputs, outputs, intermediate, minimum level).
-- [ ] **Test (gametest):** place a chamber with pedestals and a jar, then drive `ImbuementTile` through the same helper the AI uses. The essence comes out and the catalysts are untouched.
-- [ ] **Test (in game):**
-  - The hut lists all 13 Ars imbuement recipes, plus any from Ars Elemental or Ars Additions.
-  - A courier request for Fire Essence is crafted on the real chamber: you can see the pedestals filled and the jar drained.
-  - The catalysts come back to the worker.
-  - Breaking the chamber shows the interaction.
-  - A level-2 hall runs two chambers at once.
+Built 2026-11-28. Changes from the design above, decided while building:
+- No `ArsMachineModule`: the hall finds its chambers by scanning its own bounds when it needs them, so there is no saved
+  list to prune, and chambers a player adds count too. Chunk 13 can scan for apparatuses the same way.
+- No pedestal-count level gating: every imported recipe needs at most 8 pedestals, and every blueprint chamber has 8.
+- One craft at a time for now: the hall is level 1 only (one chamber). Running N chambers at once needs N sets of
+  catalysts, because MineColonies gathers a recipe's tools once per order; that's decided when the level 2–3 blueprints
+  are designed.
+
+- [x] Chamber lookup: `BuildingImbuementHall.chambers()` scans the hall's bounds (`ImbuementMachine.chambers`), nearest the hut first.
+- [x] `ImbuementRecipeImporter`: at server start and after every datapack reload (`OnDatapackSyncEvent` with no player,
+  HIGHEST priority, so before MineColonies sends custom recipes to clients), every `ars_nouveau:imbuement` recipe in the
+  live recipe manager becomes an `imbuer_custom` CustomRecipe (`ars_kingdom:imbuement/<ns>/<path>`).
+  - Inputs: the reagent plus the catalysts. The catalysts are also secondary outputs, so MineColonies treats them as tools:
+    gathered once per order, never consumed. Tag ingredients use the tag's first item (`c:gems/source` → source gem).
+  - Minimum hall level from the source cost: above 2000 needs level 2, above 5000 level 3 (config
+    `imbuement_level_2_above` / `imbuement_level_3_above`). Until the level 2–3 blueprints exist, only recipes of 2000
+    source or less can be made. That covers all of Ars's own, but not the addon foci, turrets or Elemancy essences.
+  - Skipped: recipes where a catalyst is the same item as the reagent (MineColonies would merge them into one tool).
+  - (`CustomRecipesReloadedEvent` turned out to be client-only, so it isn't used.)
+- [x] Hut (`blockhutimbuementhall`), `BuildingImbuementHall` (max level 1 until more blueprints exist), `JobImbuer`,
+  `ImbuerCraftingModule` and `EntityAIWorkImbuer`. Modules: `ars_kingdom_imbuer_work` (`CraftingWorkerBuildingModule`,
+  Mana/Knowledge, one Imbuer), `ars_kingdom_imbuer_craft`, `SETTINGS_CRAFTER_RECIPE`, `CRAFT_TASK_VIEW`, `MIN_STOCK`,
+  `STATS_MODULE`.
+  - The AI is MineColonies' crafter AI until the craft itself (`executeCraftingAction`). For an imbuement recipe it then:
+    1. picks a free chamber with enough pedestals;
+    2. walks there, takes any foreign item off the pedestals (Ars only matches exact pedestal contents) and places the
+       catalysts, then puts the reagent in the chamber (`ImbuementMachine.load`, which checks everything first and moves
+       nothing if items are missing);
+    3. waits while the chamber pulls source from its jars, showing "Needs source" while it isn't drawing from a jar;
+    4. takes the output and the catalysts back (`ImbuementMachine.collect`) and records the delivery itself, as the
+       Alchemist does.
+  - An output already waiting in a chamber (after night, eating or a reload) is collected as the next craft's result.
+  - BLOCKING interactions "This hall has no Imbuement Chamber" and "not enough Arcane Pedestals". They clear through
+    validators on `JobImbuer.getBlocked()`.
+- [x] Sanctum keeper also tops up the jars in this hall: `BuildingSourceSanctum.servedAreas()` = the Sanctum plus every
+  built Imbuement Hall; the keeper fills the emptiest jar across them.
+- [x] Archwood duplicates skipped (`skip_archwood_duplicates`, already in the config). This drops Ars's three arrow
+  recipes: Archwood's Fletcher makes amplify, pierce and split arrows.
+- [x] **Blueprint:** `imbuementhall1` (`mystic/`), generated by `tools/gen_imbuement_blueprint.py`: a 19×11 hall on a
+  23×14×15 plot, sized for three chamber bays (west and east empty until levels 2–3). Sourcestone large-brick foundation
+  and base course, mosaic pads under the bays, purple log posts every 4 blocks, plank walls, glass windows, an
+  archwood-stair gable roof with a log ridge and a magelight over each bay. Inside from the south door: the hut on the
+  back wall, the centre bay's chamber ringed by 8 pedestals with a jar on each diagonal 2 blocks out, bookshelves along
+  the back wall, two chests by the door, lit sconces.
+  - [ ] **Blueprints for levels 2–3** (later, designed with the user): fill the west and east bays, then raise
+    `getMaxBuildingLevel()` and decide how parallel chambers get their catalysts.
+- [x] **Test (gametest):** `ImbuementTests.importerConvertsFireEssence`: the Fire Essence recipe converts (crafter, id,
+  output, chamber intermediate, level 1, the three catalysts as tools, inputs). `recipesImported`: Ars's 10 non-arrow
+  recipes are present after server start and the 3 arrows are skipped; level thresholds. `archwoodOutputsKnown`.
+- [x] **Test (gametest):** `chamberCraftsFireEssence`: a real chamber with 8 pedestals (one holding dirt) and a jar.
+  `ImbuementMachine.load` clears the dirt, places the catalysts and the gem; the chamber drains the jar and makes Fire
+  Essence; `collect` returns the essence and all three catalysts. `chamberRefusals`: too few pedestals, and missing
+  catalysts move nothing.
+- [x] **Test (gametest):** `blueprintLoads` (anchored on the hut, no unknown or stripped blocks, lit lights, one chamber,
+  8 pedestals within 1 block, jars within 2). `keeperServesHalls` (jars across areas, a built hall is served, the hall
+  learns the Fire Essence recipe). `HiringTests.hireAndFire` covers the hall.
+- [x] **Bug (found in game, 2026-11-28): an interrupted craft stranded its ingredients.** The Imbuer left the catalysts on
+  the pedestals, forgot them, and requested the same items again. MineColonies only counts ingredients in the hut and
+  the worker's inventory: after an interruption (night, eating, an AI reset), the items on the pedestals and in the
+  chamber looked missing, so `getRecipe` failed the order and it came back as a new request. Fixed: before an order is
+  started or resumed, the Imbuer first collects everything left in the hall's chambers and on their pedestals
+  (`IMBUE_RECOVER`, `ImbuementMachine.hasLeftovers` / `clear`; a reagent pulled mid-craft keeps the chamber's drawn
+  source for next time). Waiting at a chamber no longer counts as a safe moment to stop for food. Gametest:
+  `ImbuementTests.leftoversRecovered`.
+- [x] **Bug (found in game, 2026-11-28): the Sanctum keeper never got round to the hall's jars.** Two causes:
+  - Priority: the keeper filled the emptiest jar to full, and with everything empty the Sanctum's 22 jars (10,000 each,
+    about 1,650 coal) came first.
+  - Walking: MineColonies' in-building walk (`walkToWorkPos`) keeps the path near the keeper's own building, so a hall
+    across the colony might never be reached.
+  - Fixed: `servedAreas()` lists built halls first and the Sanctum last; `SourceKeeping.jarsWithRoom(level, boxes)` keeps
+    that order (emptiest first within each area); a hall jar needing source takes over from a Sanctum jar in progress;
+    jars outside the Sanctum use a plain `walkToPos`. Gametest: `ImbuementTests.keeperServesHalls` checks the order.
+- [x] **Test (in game):** (all passed, user, 2026-11-28)
+  - [x] The hall builds; an Imbuer is hired.
+  - [x] The hut's recipe list shows Ars's 10 non-arrow imbuement recipes, plus addon recipes of 2000 source or less
+    (e.g. Ars Trinkets' essences). Recipes above 2000 wait for hall level 2.
+  - [x] A courier request for Fire Essence is crafted on the real chamber: the pedestals fill, the jar drains, and the
+    catalysts come back to the Imbuer.
+  - [x] With the jars empty, the Imbuer shows "Needs source" and the craft still finishes, slowly. The Sanctum keeper
+    refills the hall's jars.
+  - [x] Breaking the chamber shows the "no Imbuement Chamber" message; placing one back clears it.
 
 ### Chunk 13: Artificer's Hall
-- [ ] `ArsRecipeImporter`: turn plain apparatus recipes (including the keep-data ones) into `artificer_custom` CustomRecipes. Pedestal remainders come back as secondary outputs.
-- [ ] Hut, `JobArtificer`, and `EntityAIWorkArtificer`: fill the pedestals, check `craftingPossible(reagent, null)`, insert the reagent, wait while `isCrafting`, retrieve the result, and collect the remainders. Add the "not enough source" interaction.
-- [ ] Sanctum keeper also tops up the jars in this hall.
-- [ ] **Blueprints:** scan `artificerhall1..3`, in the Archwood Collective style.
-- [ ] **Test (gametest):** the importer turns a known apparatus recipe into the expected `CustomRecipe`. Driving `EnchantingApparatusTile` with a null player produces the result after 210 ticks and empties the pedestals to their remainders.
-- [ ] **Test (gametest):** with `skip_archwood_duplicates` on, the importer skips an apparatus output that has an `archwoodcollective` crafter recipe (Arcanist robes). With it off, it imports that output.
-- [ ] **Test (in game):**
-  - The hut lists the Ars apparatus recipes, except items Archwood already gives a crafter, such as Arcanist armor (at the Fletcher).
-  - Requests for an apparatus item, and for a keep-data item that Archwood doesn't cover, are crafted on the real apparatus, with source taken from the jars within 10 blocks.
-  - With empty jars, the worker shows the interaction and waits.
-  - The whole flow survives a relog mid-craft.
+Built 2026-11-28, on the Imbuement Hall's pattern (Chunk 12): no machine module (apparatuses are found by scanning the
+hall), level 1 only, one craft at a time.
+
+- [x] `ApparatusRecipeImporter`: at server start and after every `/reload` (same timing as the Imbuer's), every plain
+  `ars_nouveau:enchanting_apparatus` recipe **that Ars Nouveau itself ships** (user request, 2026-11-28: no addon or
+  other-mod recipes; config `artificer_ars_nouveau_only`, default on), keep-data ones included, becomes an `artificer_custom` CustomRecipe
+  (`ars_kingdom:apparatus/<ns>/<path>`). The dynamic types (enchanting, armor upgrade, spell write, reactive) are other
+  recipe types and aren't imported.
+  - Inputs: the reagent plus the pedestal items, all consumed. Secondary outputs: crafting remainders (a lava bucket's
+    bucket) and items tagged `ars_nouveau:apparatus_not_consumed`. A secondary that's also an input becomes a
+    MineColonies tool; that matches Ars, e.g. the Void Jar uses up a bucket and the lava bucket gives one back.
+  - Minimum hall level from the source cost: above 5000 needs level 2, above 10000 level 3 (config
+    `artificer_level_2_above` / `artificer_level_3_above`). Almost every recipe costs 0 or 5000, so level 1 covers nearly
+    all of them.
+  - "Ars Nouveau's own" is judged by the jar the recipe file comes from (`sourcePack` = `mod/ars_nouveau`), not by the
+    recipe id: some addons put their recipes in the `ars_nouveau` namespace (Ars Musique's music discs, for example).
+  - Archwood duplicates skipped (`skip_archwood_duplicates`), e.g. the Arcanist, Sorcerer and Battlemage armor and the
+    Void Jar. Dev setup: 40 imported, 42 skipped for Archwood, 20 from Ars Additions left out.
+  - The AI takes the reagent and pedestal items from the Ars recipe itself (`ApparatusRecipeImporter.parts`, by our
+    recipe id), not from MineColonies' merged input list.
+- [x] Hut (`blockhutartificerhall`), `BuildingArtificerHall` (max level 1), `JobArtificer`, `ArtificerCraftingModule`,
+  `EntityAIWorkArtificer`. Modules: `ars_kingdom_artificer_work` (Mana/Dexterity, one Artificer),
+  `ars_kingdom_artificer_craft`, `SETTINGS_CRAFTER_RECIPE`, `CRAFT_TASK_VIEW`, `MIN_STOCK`, `STATS_MODULE`.
+  - `ApparatusMachine` drives the real apparatus. It is used only on an Arcane Core (Ars's rule for players). `load`
+    clears foreign pedestal items, places the pedestal items and inserts the reagent, which starts the craft and takes
+    the whole source cost from jars within 10 blocks. If the jars hold too little it returns `NEEDS_SOURCE`, with the
+    items left on the pedestals.
+  - The AI waits by the apparatus with "Needs source" (status) and a "not enough source" message, retrying every 5 s.
+    It waits about 10.5 s for the craft, then `collect` takes the result and what's left on the pedestals (remainders).
+  - Leftover recovery, as for the Imbuer (the Chunk 12 bug): an idle apparatus's or its pedestals' items are collected
+    before an order is started or resumed. Never while crafting: pulling a pedestal item then would end the craft and
+    waste the source already taken.
+  - BLOCKING interactions "no apparatus on an Arcane Core", "not enough pedestals" and "not enough source". They clear
+    through validators on `JobArtificer.getBlocked()`.
+- [x] Sanctum keeper also tops up the jars in this hall (built Artificer's Halls are served before the Sanctum, as the
+  Imbuement Halls are).
+- [x] **Blueprint:** `artificerhall1` (`mystic/`), generated by `tools/gen_artificer_blueprint.py`: the Imbuement Hall's
+  shell (19×11 on a 23×14×15 plot, three bays), with the centre bay holding an Enchanting Apparatus on an Arcane Core,
+  8 pedestals 2 blocks out round it, and a jar on each diagonal 3 blocks out.
+  - [ ] **Blueprints for levels 2–3** (later, designed with the user).
+- [x] **Test (gametest):** `ArtificerTests`.
+  - `importerConvertsRecipe` (Void Jar: inputs, the bucket as a tool, intermediate, level, `parts`, thresholds).
+  - `onlyArsNouveauRecipes`: every apparatus recipe not from Ars Nouveau's jar (Ars Additions' in the dev setup) is
+    left out.
+  - `recipesImported` (Ars's recipes imported, including a keep-data recipe, Warp Scroll copy; Arcanist robes and the Void Jar are
+    skipped for Archwood, and would import with the option off).
+  - `apparatusCraftsVoidJar`: a real 210-tick craft, a foreign pedestal item cleared, the lava bucket's bucket returned,
+    the pedestals emptied.
+  - `apparatusWaitsForSource`: Warp Scroll copy at 1000 source; `NEEDS_SOURCE` with too little; the retry uses the item
+    already on the pedestal and takes 1000 at once.
+  - `apparatusRefusals` (too few pedestals moves nothing; no core means no apparatus), `blueprintLoads`,
+    `hallServedAndLearns`. `HiringTests` covers the hall.
+- [x] **Test (in game):** (passed, user, 2026-11-28)
+  - [x] The hall builds; an Artificer is hired.
+  - [x] The hut lists only Ars Nouveau's own apparatus recipes (no addon ones), except items Archwood already makes, such as the Arcanist,
+    Sorcerer and Battlemage armor and the Void Jar.
+  - [x] A request for an apparatus item (e.g. an Amulet of Mana Boost) is crafted on the real apparatus: the pedestals
+    fill, the jars drain by the cost at once, and the result is delivered.
+  - [x] With empty jars, the Artificer shows "Needs source" and the message, and starts once the keeper refills them.
+  - [x] Relogging mid-craft: the craft finishes, and the Artificer collects the result (and nothing is re-requested).
 - [ ] **Stretch (later chunk):** battlemage armor-upgrade orders (the `armor_upgrade` recipe for tier 2 and tier 3 Arcanist pieces) and enchantment orders. Each needs its own design pass before it's added here.
 
 ### Chunk 14: Arcana research

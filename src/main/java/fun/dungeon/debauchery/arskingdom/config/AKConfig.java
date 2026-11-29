@@ -22,7 +22,18 @@ public final class AKConfig {
     public static final ModConfigSpec.BooleanValue DYE_LIGHTS;
     public static final ModConfigSpec.BooleanValue WILDEN_RAIDS;
     public static final ModConfigSpec.BooleanValue SKIP_ARCHWOOD_DUPLICATES;
+    public static final ModConfigSpec.IntValue IMBUEMENT_LEVEL_2_ABOVE;
+    public static final ModConfigSpec.IntValue IMBUEMENT_LEVEL_3_ABOVE;
+    public static final ModConfigSpec.IntValue ARTIFICER_LEVEL_2_ABOVE;
+    public static final ModConfigSpec.BooleanValue ARTIFICER_ARS_NOUVEAU_ONLY;
+    public static final ModConfigSpec.IntValue ARTIFICER_LEVEL_3_ABOVE;
     public static final ModConfigSpec.DoubleValue KEEPER_EFFICIENCY;
+    public static final ModConfigSpec.IntValue BATTLEMAGE_ATTACK_DELAY;
+    public static final ModConfigSpec.IntValue BATTLEMAGE_BONUS_AMPLIFY;
+    public static final ModConfigSpec.DoubleValue BATTLEMAGE_MANA_COST_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue BATTLEMAGE_HEAL_BELOW;
+    public static final ModConfigSpec.IntValue BATTLEMAGE_KITE_DISTANCE;
+    public static final ModConfigSpec.DoubleValue BATTLEMAGE_RESUME_MANA;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> TEAM_COLOR_DYES;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> BUILDING_COLORS;
     public static final ModConfigSpec.IntValue SWEEP_CHUNKS_PER_TICK;
@@ -80,9 +91,37 @@ public final class AKConfig {
                 .defineInRange("keeper_efficiency", 1.0, 0.0, 100.0);
         b.pop();
 
+        b.comment("Battlemages (Mage Towers).").push("battlemage");
+        BATTLEMAGE_ATTACK_DELAY = b.comment("Ticks between casts with no Focus skill; Focus shortens it, down to half.")
+                .defineInRange("attack_delay", 40, 5, 200);
+        BATTLEMAGE_BONUS_AMPLIFY = b.comment("Extra Amplify augments on every battlemage attack spell, at every tier (each: +2 Harm damage).")
+                .defineInRange("bonus_amplify", 1, 0, 5);
+        BATTLEMAGE_MANA_COST_MULTIPLIER = b.comment("Battlemage spells cost this fraction of their Ars mana cost.")
+                .defineInRange("mana_cost_multiplier", 0.5, 0.0, 10.0);
+        BATTLEMAGE_HEAL_BELOW = b.comment("A battlemage heals itself (Ars Heal on Self) instead of attacking below this fraction of its health. 0 = never.")
+                .defineInRange("heal_below", 0.5, 0.0, 1.0);
+        BATTLEMAGE_KITE_DISTANCE = b.comment("A battlemage steps back from any enemy closer than this many blocks (except when holding a position).")
+                .defineInRange("kite_distance", 6, 0, 16);
+        BATTLEMAGE_RESUME_MANA = b.comment("A battlemage out of mana falls back to its tower and returns to the fight at this fraction of its max mana.")
+                .defineInRange("resume_mana", 0.5, 0.0, 1.0);
+        b.pop();
+
         b.push("crafting");
         SKIP_ARCHWOOD_DUPLICATES = b.comment("Don't import Ars machine recipes for items an Archwood Colonies crafter recipe already makes.")
                 .define("skip_archwood_duplicates", true);
+        IMBUEMENT_LEVEL_2_ABOVE = b.comment("Imbuement recipes costing more source than this need an Imbuement Hall of level 2.",
+                        "Read when recipes are imported (server start, /reload).")
+                .defineInRange("imbuement_level_2_above", 2000, 0, Integer.MAX_VALUE);
+        IMBUEMENT_LEVEL_3_ABOVE = b.comment("Imbuement recipes costing more source than this need an Imbuement Hall of level 3.")
+                .defineInRange("imbuement_level_3_above", 5000, 0, Integer.MAX_VALUE);
+        ARTIFICER_LEVEL_2_ABOVE = b.comment("Enchanting Apparatus recipes costing more source than this need an Artificer's Hall of level 2.",
+                        "Read when recipes are imported (server start, /reload).")
+                .defineInRange("artificer_level_2_above", 5000, 0, Integer.MAX_VALUE);
+        ARTIFICER_LEVEL_3_ABOVE = b.comment("Enchanting Apparatus recipes costing more source than this need an Artificer's Hall of level 3.")
+                .defineInRange("artificer_level_3_above", 10000, 0, Integer.MAX_VALUE);
+        ARTIFICER_ARS_NOUVEAU_ONLY = b.comment("Only give the Artificer the apparatus recipes Ars Nouveau itself ships (not addons' or other mods'),",
+                        "judged by the mod jar the recipe file comes from. Read when recipes are imported (server start, /reload).")
+                .define("artificer_ars_nouveau_only", true);
         b.pop();
 
         SPEC = b.build();

@@ -4,6 +4,8 @@ import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageSchools;
 import fun.dungeon.debauchery.arskingdom.battlemage.MageSchool;
 import fun.dungeon.debauchery.arskingdom.hut.blocks.BlockHutArcanistWorkshop;
+import fun.dungeon.debauchery.arskingdom.hut.blocks.BlockHutImbuementHall;
+import fun.dungeon.debauchery.arskingdom.hut.blocks.BlockHutArtificerHall;
 import fun.dungeon.debauchery.arskingdom.hut.blocks.BlockHutMageTower;
 import fun.dungeon.debauchery.arskingdom.hut.blocks.BlockHutSourceSanctum;
 import java.util.EnumMap;
@@ -19,6 +21,12 @@ public final class AKBlocks {
 
     public static final DeferredBlock<BlockHutArcanistWorkshop> ARCANIST_WORKSHOP =
             BLOCKS.register(BlockHutArcanistWorkshop.HUT_NAME, BlockHutArcanistWorkshop::new);
+
+    public static final DeferredBlock<BlockHutImbuementHall> IMBUEMENT_HALL =
+            BLOCKS.register(BlockHutImbuementHall.HUT_NAME, BlockHutImbuementHall::new);
+
+    public static final DeferredBlock<BlockHutArtificerHall> ARTIFICER_HALL =
+            BLOCKS.register(BlockHutArtificerHall.HUT_NAME, BlockHutArtificerHall::new);
 
     /** Mage Tower huts, one per registered school: {@code blockhutmagetower<school>}. */
     public static final Map<MageSchool, DeferredBlock<BlockHutMageTower>> MAGE_TOWERS = new EnumMap<>(MageSchool.class);

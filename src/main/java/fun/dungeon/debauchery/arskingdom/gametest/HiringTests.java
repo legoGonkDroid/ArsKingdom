@@ -10,6 +10,8 @@ import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 import fun.dungeon.debauchery.arskingdom.battlemage.MageSchool;
 import fun.dungeon.debauchery.arskingdom.job.JobArcanist;
+import fun.dungeon.debauchery.arskingdom.job.JobImbuer;
+import fun.dungeon.debauchery.arskingdom.job.JobArtificer;
 import fun.dungeon.debauchery.arskingdom.job.JobBattlemage;
 import fun.dungeon.debauchery.arskingdom.job.JobSourceKeeper;
 import fun.dungeon.debauchery.arskingdom.registry.AKBlocks;
@@ -103,6 +105,10 @@ public final class HiringTests {
                     j -> j instanceof JobSourceKeeper, "Source Sanctum");
             hireFire(helper, colony, hut(helper, colony, new BlockPos(5, 1, 1), AKBlocks.MAGE_TOWERS.get(MageSchool.RED).get()),
                     j -> j instanceof JobBattlemage<?>, "Red Mage Tower");
+            hireFire(helper, colony, hut(helper, colony, new BlockPos(7, 1, 1), AKBlocks.IMBUEMENT_HALL.get()),
+                    j -> j instanceof JobImbuer, "Imbuement Hall");
+            hireFire(helper, colony, hut(helper, colony, new BlockPos(9, 1, 1), AKBlocks.ARTIFICER_HALL.get()),
+                    j -> j instanceof JobArtificer, "Artificer's Hall");
         } finally {
             IColonyManager.getInstance().deleteColonyByWorld(colony.getID(), false, level);
         }
