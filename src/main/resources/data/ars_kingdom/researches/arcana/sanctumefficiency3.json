@@ -1,0 +1,35 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Sanctum Efficiency III",
+  "subtitle": "The Source Keeper makes twice the source from each item.",
+  "icon": "ars_nouveau:volcanic_sourcelink",
+  "researchLevel": 3,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 96
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 16
+    },
+    {
+      "item": "minecraft:diamond",
+      "count": 4
+    }
+  ],
+  "parentResearch": "ars_kingdom:arcana/sanctumefficiency2",
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/sanctumefficiency",
+      "level": 3
+    }
+  ],
+  "requirements": [
+    {
+      "type": "minecolonies:building",
+      "building": "ars_kingdom:sourcesanctum",
+      "level": 1
+    }
+  ]
+}

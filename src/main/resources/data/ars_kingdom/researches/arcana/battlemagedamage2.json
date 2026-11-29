@@ -1,0 +1,28 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Battlemage Damage II",
+  "subtitle": "Battlemages' spells deal 30% more damage.",
+  "icon": "ars_nouveau:glyph_harm",
+  "researchLevel": 3,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 64
+    },
+    {
+      "item": "ars_nouveau:fire_essence",
+      "count": 8
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 8
+    }
+  ],
+  "parentResearch": "ars_kingdom:arcana/battlemagedamage1",
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/battlemagedamage",
+      "level": 2
+    }
+  ]
+}

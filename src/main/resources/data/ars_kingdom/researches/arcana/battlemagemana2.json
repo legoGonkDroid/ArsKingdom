@@ -1,0 +1,28 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Battlemage Mana II",
+  "subtitle": "Battlemages have 50% more max mana and regenerate it 50% faster.",
+  "icon": "ars_nouveau:source_gem",
+  "researchLevel": 3,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 64
+    },
+    {
+      "item": "ars_nouveau:manipulation_essence",
+      "count": 8
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 8
+    }
+  ],
+  "parentResearch": "ars_kingdom:arcana/battlemagemana1",
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/battlemagemana",
+      "level": 2
+    }
+  ]
+}

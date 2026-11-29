@@ -1,0 +1,24 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Battlemage Mana I",
+  "subtitle": "Battlemages have 25% more max mana and regenerate it 25% faster.",
+  "icon": "ars_nouveau:source_gem",
+  "researchLevel": 2,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 32
+    },
+    {
+      "item": "ars_nouveau:manipulation_essence",
+      "count": 4
+    }
+  ],
+  "parentResearch": "archwoodcollective:arsnouveau/arscraftingrecipes",
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/battlemagemana",
+      "level": 1
+    }
+  ]
+}

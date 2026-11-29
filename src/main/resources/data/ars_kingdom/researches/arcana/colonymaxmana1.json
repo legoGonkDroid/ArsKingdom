@@ -1,0 +1,30 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Colony Mana Well I",
+  "subtitle": "Colony members have 10% more max mana inside the colony.",
+  "icon": "ars_nouveau:source_jar",
+  "researchLevel": 1,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 16
+    },
+    {
+      "item": "minecraft:glass_bottle",
+      "count": 16
+    }
+  ],
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/colonymaxmana",
+      "level": 1
+    }
+  ],
+  "requirements": [
+    {
+      "type": "minecolonies:building",
+      "building": "ars_kingdom:sourcesanctum",
+      "level": 1
+    }
+  ]
+}

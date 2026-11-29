@@ -1,0 +1,34 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Colony Heraldry",
+  "subtitle": "The colony's color reaches its decor: sourcestone, archwood, sconces and lanterns take the colony color. Ars machines are dyed without it.",
+  "icon": "minecraft:white_banner",
+  "researchLevel": 1,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 8
+    },
+    {
+      "item": "minecraft:white_banner",
+      "count": 4
+    },
+    {
+      "item": "minecraft:lapis_lazuli",
+      "count": 16
+    }
+  ],
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/colonyheraldry",
+      "level": 1
+    }
+  ],
+  "requirements": [
+    {
+      "type": "minecolonies:building",
+      "building": "ars_kingdom:sourcesanctum",
+      "level": 1
+    }
+  ]
+}

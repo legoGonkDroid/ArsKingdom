@@ -1,0 +1,30 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Sanctum Capacity I",
+  "subtitle": "The Heart of the Kingdom holds 50% more source.",
+  "icon": "ars_nouveau:source_jar",
+  "researchLevel": 1,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 16
+    },
+    {
+      "item": "ars_nouveau:source_jar",
+      "count": 2
+    }
+  ],
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/sanctumcapacity",
+      "level": 1
+    }
+  ],
+  "requirements": [
+    {
+      "type": "minecolonies:building",
+      "building": "ars_kingdom:sourcesanctum",
+      "level": 1
+    }
+  ]
+}

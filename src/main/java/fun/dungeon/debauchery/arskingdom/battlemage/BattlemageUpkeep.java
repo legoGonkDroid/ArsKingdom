@@ -70,8 +70,9 @@ public final class BattlemageUpkeep {
         }
         InventoryCitizen inventory = data.getInventory();
         int maxLevel = tower.getMaxEquipmentLevel();
-        double max = maxMana(inventory, maxLevel);
-        job.setStoredMana(Math.min(max, job.getStoredMana() + regenPerSecond(inventory, maxLevel)));
+        double bonus = researchBonus(data);
+        double max = maxMana(inventory, maxLevel) * (1.0 + bonus);
+        job.setStoredMana(Math.min(max, job.getStoredMana() + regenPerSecond(inventory, maxLevel) * (1.0 + bonus)));
         if (time % REFILL_INTERVAL == 0) {
             refill(citizen, job, tower, max);
         }
@@ -90,6 +91,21 @@ public final class BattlemageUpkeep {
             }
         }
         return best;
+    }
+
+    /** The colony's Battlemage Mana research bonus (0, 0.25, 0.5 or 1.0): scales max mana and regen. */
+    public static double researchBonus(ICitizenData data) {
+        return data == null ? 0 : fun.dungeon.debauchery.arskingdom.research.ArcanaResearch.strength(data.getColony(),
+                fun.dungeon.debauchery.arskingdom.research.ArcanaResearch.BATTLEMAGE_MANA);
+    }
+
+    /** A battlemage's max mana: a player's for the same book and armor, times the colony's Battlemage Mana research. */
+    public static double maxMana(AbstractEntityCitizen citizen) {
+        ICitizenData data = citizen.getCitizenData();
+        if (data == null || data.getWorkBuilding() == null) {
+            return 0;
+        }
+        return maxMana(data.getInventory(), data.getWorkBuilding().getMaxEquipmentLevel()) * (1.0 + researchBonus(data));
     }
 
     /** A player's max mana for this book and worn armor (glyph-knowledge bonuses aside). */

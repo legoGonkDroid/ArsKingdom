@@ -1,0 +1,35 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Colony Mana Well III",
+  "subtitle": "Colony members have 50% more max mana inside the colony.",
+  "icon": "ars_nouveau:source_jar",
+  "researchLevel": 3,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 96
+    },
+    {
+      "item": "ars_nouveau:source_gem_block",
+      "count": 8
+    },
+    {
+      "item": "minecraft:diamond",
+      "count": 4
+    }
+  ],
+  "parentResearch": "ars_kingdom:arcana/colonymaxmana2",
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/colonymaxmana",
+      "level": 3
+    }
+  ],
+  "requirements": [
+    {
+      "type": "minecolonies:building",
+      "building": "ars_kingdom:sourcesanctum",
+      "level": 1
+    }
+  ]
+}

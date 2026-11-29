@@ -133,7 +133,7 @@ public class BattlemageCombatAI extends AttackMoveAI<EntityCitizen> {
     /** Mana at which a retreating battlemage goes back to fighting. */
     private double resumeMana() {
         var building = user.getCitizenData().getWorkBuilding();
-        double max = building == null ? 0 : BattlemageUpkeep.maxMana(user.getInventoryCitizen(), building.getMaxEquipmentLevel());
+        double max = building == null ? 0 : BattlemageUpkeep.maxMana(user);
         return Math.max(attackCost() * 2.0, max * BattlemageTuning.resumeMana());
     }
 
@@ -147,8 +147,7 @@ public class BattlemageCombatAI extends AttackMoveAI<EntityCitizen> {
             moveInAttackPosition(target);
         }
         if (retreating) {
-            if (job.getStoredMana() >= Math.min(resumeMana(), BattlemageUpkeep.maxMana(user.getInventoryCitizen(),
-                    user.getCitizenData().getWorkBuilding().getMaxEquipmentLevel()))) {
+            if (job.getStoredMana() >= Math.min(resumeMana(), BattlemageUpkeep.maxMana(user))) {
                 retreating = false;
             } else if (user.getNavigation().isDone() && user.blockPosition().distSqr(towerPos()) > 6 * 6) {
                 moveInAttackPosition(target);

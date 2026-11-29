@@ -44,7 +44,9 @@ public final class ColonyRules {
     public static boolean dyes(IColony colony, Category category) {
         return switch (category) {
             case MACHINE -> rule(colony, RulesSettingsModule.DYE_MACHINES, AKConfig.DYE_MACHINES);
-            case DECOR -> rule(colony, RulesSettingsModule.DYE_DECOR, AKConfig.DYE_DECOR);
+            // Decor takes the colony color only once the colony has researched Colony Heraldry (Chunk 14).
+            case DECOR -> (colony == null || fun.dungeon.debauchery.arskingdom.research.ArcanaResearch.heraldry(colony))
+                    && rule(colony, RulesSettingsModule.DYE_DECOR, AKConfig.DYE_DECOR);
         };
     }
 

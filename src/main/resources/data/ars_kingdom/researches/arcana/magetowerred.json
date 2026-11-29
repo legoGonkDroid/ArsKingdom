@@ -1,0 +1,24 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Red Mage Tower",
+  "subtitle": "Unlocks the Red Mage Tower and its battlemages.",
+  "icon": "ars_kingdom:blockhutmagetowerred",
+  "researchLevel": 2,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 16
+    },
+    {
+      "item": "ars_nouveau:fire_essence",
+      "count": 4
+    }
+  ],
+  "parentResearch": "archwoodcollective:arsnouveau/arscraftingrecipes",
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/blockhutmagetowerred",
+      "level": 1
+    }
+  ]
+}

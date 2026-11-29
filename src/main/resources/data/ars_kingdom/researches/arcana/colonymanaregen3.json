@@ -1,0 +1,35 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Colony Mana Flow III",
+  "subtitle": "Colony members regenerate mana 50% faster inside the colony.",
+  "icon": "ars_nouveau:sourceberry_bush",
+  "researchLevel": 3,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 96
+    },
+    {
+      "item": "ars_nouveau:sourceberry_bush",
+      "count": 64
+    },
+    {
+      "item": "minecraft:diamond",
+      "count": 4
+    }
+  ],
+  "parentResearch": "ars_kingdom:arcana/colonymanaregen2",
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/colonymanaregen",
+      "level": 3
+    }
+  ],
+  "requirements": [
+    {
+      "type": "minecolonies:building",
+      "building": "ars_kingdom:sourcesanctum",
+      "level": 1
+    }
+  ]
+}

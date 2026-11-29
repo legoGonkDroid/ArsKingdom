@@ -1,0 +1,31 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Sanctum Efficiency II",
+  "subtitle": "The Source Keeper makes 50% more source from each item.",
+  "icon": "ars_nouveau:volcanic_sourcelink",
+  "researchLevel": 2,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 48
+    },
+    {
+      "item": "minecraft:coal_block",
+      "count": 16
+    }
+  ],
+  "parentResearch": "ars_kingdom:arcana/sanctumefficiency1",
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/sanctumefficiency",
+      "level": 2
+    }
+  ],
+  "requirements": [
+    {
+      "type": "minecolonies:building",
+      "building": "ars_kingdom:sourcesanctum",
+      "level": 1
+    }
+  ]
+}

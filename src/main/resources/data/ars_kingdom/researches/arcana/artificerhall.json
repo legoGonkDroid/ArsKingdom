@@ -1,0 +1,24 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Artificer's Hall",
+  "subtitle": "Unlocks the Artificer's Hall, which runs Enchanting Apparatuses.",
+  "icon": "ars_kingdom:blockhutartificerhall",
+  "researchLevel": 2,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 32
+    },
+    {
+      "item": "ars_nouveau:manipulation_essence",
+      "count": 4
+    }
+  ],
+  "parentResearch": "archwoodcollective:arsnouveau/arscraftingrecipes",
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/blockhutartificerhall",
+      "level": 1
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Sanctum Capacity II",
+  "subtitle": "The Heart of the Kingdom holds twice the source.",
+  "icon": "ars_nouveau:source_jar",
+  "researchLevel": 2,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 48
+    },
+    {
+      "item": "ars_nouveau:source_jar",
+      "count": 4
+    }
+  ],
+  "parentResearch": "ars_kingdom:arcana/sanctumcapacity1",
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/sanctumcapacity",
+      "level": 2
+    }
+  ],
+  "requirements": [
+    {
+      "type": "minecolonies:building",
+      "building": "ars_kingdom:sourcesanctum",
+      "level": 1
+    }
+  ]
+}

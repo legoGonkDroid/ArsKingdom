@@ -1,0 +1,23 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Imbuement Hall",
+  "subtitle": "Unlocks the Imbuement Hall, which runs Imbuement Chambers.",
+  "icon": "ars_kingdom:blockhutimbuementhall",
+  "researchLevel": 1,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 16
+    },
+    {
+      "item": "minecraft:lapis_lazuli",
+      "count": 16
+    }
+  ],
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/blockhutimbuementhall",
+      "level": 1
+    }
+  ]
+}

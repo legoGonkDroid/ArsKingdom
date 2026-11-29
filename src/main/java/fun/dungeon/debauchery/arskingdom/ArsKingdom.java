@@ -82,6 +82,7 @@ public final class ArsKingdom {
         NeoForge.EVENT_BUS.register(ArcanistSourceCosts.class);
         NeoForge.EVENT_BUS.register(ImbuementRecipeImporter.class);
         NeoForge.EVENT_BUS.register(ApparatusRecipeImporter.class);
+        NeoForge.EVENT_BUS.register(fun.dungeon.debauchery.arskingdom.research.ResearchEffects.class);
     }
 
     private static void onCommonSetup(FMLCommonSetupEvent event) {

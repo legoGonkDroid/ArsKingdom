@@ -1,0 +1,28 @@
+{
+  "branch": "archwoodcollective:arsnouveau",
+  "name": "Battlemage Damage III",
+  "subtitle": "Battlemages' spells deal 50% more damage.",
+  "icon": "ars_nouveau:glyph_harm",
+  "researchLevel": 4,
+  "costs": [
+    {
+      "item": "ars_nouveau:source_gem",
+      "count": 128
+    },
+    {
+      "item": "ars_nouveau:fire_essence",
+      "count": 16
+    },
+    {
+      "item": "minecraft:nether_star",
+      "count": 1
+    }
+  ],
+  "parentResearch": "ars_kingdom:arcana/battlemagedamage2",
+  "effects": [
+    {
+      "id": "ars_kingdom:effects/battlemagedamage",
+      "level": 3
+    }
+  ]
+}
