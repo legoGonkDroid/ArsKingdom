@@ -28,7 +28,6 @@ public class RulesSettingsModule extends SettingsModule {
     public static final ISettingKey<BoolSetting> UNDYE_ON_LEAVE = key("undye_on_leave");
     public static final ISettingKey<BoolSetting> RECOLOR_TRANSFER_PARTICLES = key("recolor_transfer_particles");
     public static final ISettingKey<BoolSetting> RECOLOR_RITUALS = key("recolor_rituals");
-    public static final ISettingKey<BoolSetting> WILDEN_RAIDS = key("wilden_raids");
 
     /** Every rule with the config value that seeds it, in tab order. */
     private static final List<Rule> RULES = List.of(
@@ -38,8 +37,7 @@ public class RulesSettingsModule extends SettingsModule {
             new Rule(OVERRIDE_CUSTOM_COLORS, () -> AKConfig.OVERRIDE_CUSTOM_COLORS),
             new Rule(UNDYE_ON_LEAVE, () -> AKConfig.UNDYE_ON_LEAVE),
             new Rule(RECOLOR_TRANSFER_PARTICLES, () -> AKConfig.RECOLOR_TRANSFER_PARTICLES),
-            new Rule(RECOLOR_RITUALS, () -> AKConfig.RECOLOR_RITUALS),
-            new Rule(WILDEN_RAIDS, () -> AKConfig.WILDEN_RAIDS));
+            new Rule(RECOLOR_RITUALS, () -> AKConfig.RECOLOR_RITUALS));
 
     private record Rule(ISettingKey<BoolSetting> key, Supplier<ModConfigSpec.BooleanValue> config) {
     }

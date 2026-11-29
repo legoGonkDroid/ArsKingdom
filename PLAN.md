@@ -5,7 +5,6 @@ This is a new NeoForge 1.21.1 mod that ties Ars Nouveau into MineColonies for th
 - **Battlemage towers:** four schools of battlemage, each with its own tower.
 - **Source economy:** a source economy run by citizens, around one colony-wide source store held by the Heart of the Kingdom (M3a).
 - **Arcana research:** an Ars research branch.
-- **Wilden raids:** raids made of Ars Nouveau's Wilden mobs.
 - **Colony dye:** every block that Ars Deco can dye is dyed in the colony's color when it is inside the colony.
 
 Everything was checked against the installed jars and is feasible:
@@ -28,7 +27,7 @@ Scope chosen by the user:
   - The towers have **3 tiers, which are building levels 1–3**. Each level allows a higher tier of spellbook and Arcanist armor.
   - A battlemage **will not work** without a spellbook and a full set of Arcanist armor. When equipped, its book and armor take on its tower's color.
   - There is **no tinting, repainting or hue masking** anywhere. All colors come from Ars Nouveau's and Ars Deco's own 16-color dye textures.
-- **Also in scope:** source economy huts, an Arcana research branch and Wilden raids.
+- **Also in scope:** source economy huts and an Arcana research branch.
 - **Building style: Archwood Colonies.** The colony uses the **Archwood Collective** style pack from the Archwood Colonies mod for every hut it provides. Our own huts get blueprints built to look like part of that pack. Anything else Archwood Colonies already provides (crafter recipes, its Ars research branch) is used, not duplicated. See "Building style" below.
 - **Not in scope:** a full style pack of our own. We only make blueprints for our own huts.
 
@@ -149,7 +148,7 @@ Scope chosen by the user:
 ### Package layout
 ```
 arskingdom/ArsKingdom.java               @Mod, DeferredRegisters, MC-bus subscriptions in common setup
-config/AKConfig                          SERVER (rule defaults, team-color→dye map, dark purple=undyed, sweep budget, raid chance, skip_archwood_duplicates)
+config/AKConfig                          SERVER (rule defaults, team-color→dye map, dark purple=undyed, sweep budget, skip_archwood_duplicates)
 compat/ArsDecoBridge                     the ONLY class that touches lambdamagus.ars_deco.* (also registers our own targets, e.g. the Heart, by reflection)
 compat/ArsLightBridge                    reads/sets the native ParticleColor of SconceTile/MagelightTorchTile/LightTile
 colony/dye/AutoLitData                   SavedData per dimension: pos → dye whose light color WE applied (ownership record)
@@ -160,7 +159,7 @@ colony/dye/ColonyDyer                    decides + applies/clears Ars Deco dye o
 colony/dye/DyeSweepQueue                 chunk-incremental sweeps with a per-tick budget
 colony/dye/AutoDyedData                  SavedData per dimension: pos → dye WE applied (ownership record)
 colony/dye/ColonyDyeEvents               place/break/drops/chunk-load/colony-event hooks
-data/ArsKingdomSavedData                 per (dim, colonyId) state (sweep version, raid nights, colony source store: amount + heartPos)
+data/ArsKingdomSavedData                 per (dim, colonyId) state (sweep version, colony source store: amount + heartPos)
 source/ ColonySourceStore SourceQueue SourceDraw SourceStatus   colony-wide source store and its FIFO queue (M3a)
 heart/ HeartBlock HeartTile HeartEvents  Heart of the Kingdom: colony-backed source jar, placement/break rules (M3a)
 client/HeartModel                        GeckoLib model for the Heart (model + animation only; texture left to Ars Deco's dye mixin)
@@ -173,7 +172,6 @@ crafting/ ArsRecipeImporter (Ars imbuement/apparatus recipes → MineColonies Cu
 battlemage/ MageSchool (enum RED/BLUE/GREEN/PURPLE: DyeColor, glyphs, skills, ids), SchoolSpells, BattlemageGear
 job/ JobBattlemage (abstract) + JobBattlemage{Red,Blue,Green,Purple}, JobArcanist, JobSourceKeeper, JobImbuer, JobArtificer
 ai/ EntityAIBattlemage BattlemageCombatAI EntityAIWorkArcanist EntityAIWorkSourceKeeper EntityAIWorkImbuer EntityAIWorkArtificer
-raid/ WildenRaidEvent WildenRaidScheduler WildenRaidEntityTracker
 research/ AKResearchEffects ManaBonusHandler
 mixin/ EntityFollowProjectileMixin RitualBrazierTileMixin
 gametest/
@@ -250,7 +248,6 @@ This keeps each school's tower in its own color, even though colony sweeps would
 - `recolor_transfer_particles`: see M1b. Default on.
 - `recolor_rituals`: see M1c. Default on.
 - `dye_lights`: see M1d. Recolors magelight torches, sconce flames and mage lights. Default on.
-- `wilden_raids`: see M5. Default on.
 
 **M1b: the gap in transfer particles.** Ars Deco recolors relay and sourcelink particles, but not jar-to-machine transfers, which hardcode 255,25,180.
 - `EntityFollowProjectileMixin` wraps the static 6-arg `EntityFollowProjectile.spawn` on the server. It uses `@WrapMethod`, or a HEAD cancel with a re-entry guard.
@@ -623,27 +620,13 @@ None of the earlier buildings can make imbuement or apparatus recipes; the Arcan
   - `sanctumefficiency` (Sanctum Efficiency I–III: +25%, +50%, +100% source per item) and `sanctumcapacity` (Sanctum Capacity I–III: ×1.5, ×2, ×3 Heart capacity). The code reading them comes in Chunk 11b (M3a).
   - Optional: a "Colony Heraldry" research that unlocks `dye_decor`, while `dye_machines` is always available.
 
-### M5: Wilden raids
-- **Registration:** `ColonyEventTypeRegistryEntry(WildenRaidEvent::loadFromNBT, ars_kingdom:wilden_raid, true)`.
-- **`WildenRaidEvent implements IColonyRaidEvent`:** it spawns Hunters, Stalkers and Guardians, plus the Chimera at a high raid level. Mobs are tagged with event and colony ids and registered with `registerEntity`. It ends when all are dead or it times out, and it is saved through NBT.
-- **`WildenRaidEntityTracker`:** forwards `LivingDeathEvent` to `onEntityDeath`, and re-registers mobs on `EntityJoinLevelEvent`.
-- **`WildenRaidScheduler`:** a chance at each night start. It runs only when:
-  - `canHaveRaiderEvents` is true;
-  - the colony is not already raided;
-  - no Wilden raid is active;
-  - the `wilden_raids` rule is on;
-  - enough nights have passed.
-
-  There is also a test command, `/arskingdom raid <colonyId>`.
-- **Ars Deco:** nothing to change. Blocks broken in a raid lose only the colony dye (M1 drop rule).
-
 ## Verification
 - **Gametests** (`./gradlew runGameTestServer`):
   - `DyeDecider`: undyed, our dye, player dye, override, leaving the colony.
   - The team color → dye map.
   - Zone dye (inside a tower's bounds vs. outside).
   - `BattlemageGear`: equipment-level lambdas for each book and armor tier, max level = tower level, and the creative book rejected.
-  - `MageSchool` ↔ `DyeColor`, the source-cost table and the raid-scheduler gating.
+  - `MageSchool` ↔ `DyeColor`, and the source-cost table.
   - JSON and tag parsing.
   - One gametest places Ars Deco target blocks and calls `ColonyDyer` directly, to check that `ArsDecoBridge` applies and clears the dye. It runs with Ars Deco on the gametest classpath.
 - **In-game checks** (dev client, then MagicMod):
@@ -676,7 +659,6 @@ None of the earlier buildings can make imbuement or apparatus recipes; the Arcan
   - **M3b:** the Imbuement Hall and Artificer's Hall list every Ars imbuement and apparatus recipe, including addon recipes, in their recipe screens. A request for an essence or an apparatus item is crafted on the real machines, with visible pedestal use and source drain. Catalysts come back to the worker, and remainders are collected. A missing machine or missing source shows an interaction.
   - **Style:** the build tool shows Archwood Collective and "Ars Kingdom (Archwood Collective)" side by side. An Archwood town hall, builder and guard tower next to our towers and halls look like one consistent style. Archwood buildings' Ars blocks (sconces, pedestals, turrets) are colony-dyed once built.
   - **M4:** our research shows up in Archwood's "Ars Nouveau" branch, the towers unlock, and the mana bonuses work.
-  - **M5:** `/arskingdom raid` works, the raid survives a relog, and it doesn't overlap a MineColonies raid.
 - **Testing in MagicMod:** copy the built jar into `minecraft/mods/`. Ars Deco 5.0.0, Archwood Colonies 1.04 and Biomes O' Plenty are already installed there. For release, publish on CurseForge and add it through Prism.
 - **Docs:** add an Ars Kingdom row to the root `CLAUDE.md`, and write `mods/ArsKingdom/CLAUDE.md`.
 
@@ -1214,25 +1196,16 @@ Built 2026-11-29. Data generated by `tools/gen_research.py` into `data/ars_kingd
 - [x] **Test (gametest):** `ResearchTests.researchInArchwoodBranch` (every hut unlock and effect wired, parents,
   chains, the Sanctum unlocked) and `effectsAndHeraldry` (0 until researched; decor waits for Heraldry; machines don't;
   applying Battlemage Damage II gives +30%).
-- [ ] **Test (in game):**
-  - [ ] Our research appears in the University's "Ars Nouveau" branch next to Archwood's; the towers, workshop and
+- [ ] **Test (in game):** (University branch and locks confirmed by the user, 2026-11-29; the effects are still to check)
+  - [x] Our research appears in the University's "Ars Nouveau" branch next to Archwood's; the towers, workshop and
     halls are locked (hut tooltip) until researched.
-  - [ ] The tower, workshop and Artificer's Hall research can't be started before Ars Crafting Recipes is done.
+  - [x] The tower, workshop and Artificer's Hall research can't be started before Ars Crafting Recipes is done.
   - [ ] Inside the colony, max mana and regen go up after Colony Mana Well / Flow.
   - [ ] Battlemage damage goes up after Battlemage Damage.
   - [ ] Decor in the colony loses the colony color until Colony Heraldry is researched, then gets it back.
   - [ ] Already-built huts that are now locked keep working; upgrading them needs the research.
 
-### Chunk 15: Wilden raids
-- [ ] `WildenRaidEvent`, the event type registration, `WildenRaidEntityTracker`, `WildenRaidScheduler`, and the `/arskingdom raid` command. They respect the `wilden_raids` rule.
-- [ ] **Test (gametest):** the scheduler's gating rules.
-- [ ] **Test (in game):**
-  - `/arskingdom raid` spawns Wilden, and guards and battlemages engage them.
-  - The raid ends when all the Wilden are dead, and it survives a relog mid-raid.
-  - It doesn't start while a MineColonies raid is active.
-  - Blocks broken during the raid drop undyed.
-
-### Chunk 16: release
+### Chunk 15: release
 - [ ] Full regression run in MagicMod with the built jar: walk through every **Test** item above.
 - [ ] **Style pass:** build a whole colony with Archwood Collective for the standard huts and our pack for ours. Check that every hut of ours matches the style guide, and that we ship no blueprint for a hut that Archwood covers.
 - [ ] **License check before a public release:** Archwood Colonies is All Rights Reserved, and the user set that aside for their own use (2026-11-23). Before publishing, decide whether any blueprint that closely follows an Archwood one needs the authors' permission.

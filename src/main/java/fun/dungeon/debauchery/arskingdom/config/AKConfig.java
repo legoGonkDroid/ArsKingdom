@@ -7,8 +7,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
  * Server config. The rule values are the defaults used until a colony has a Source Sanctum,
- * whose rules tab then overrides them per colony. Later chunks add the
- * raid chance and the other options listed in PLAN.md.
+ * whose rules tab then overrides them per colony; the other sections tune the keeper, battlemages and crafting.
  */
 public final class AKConfig {
     public static final ModConfigSpec SPEC;
@@ -20,7 +19,6 @@ public final class AKConfig {
     public static final ModConfigSpec.BooleanValue RECOLOR_TRANSFER_PARTICLES;
     public static final ModConfigSpec.BooleanValue RECOLOR_RITUALS;
     public static final ModConfigSpec.BooleanValue DYE_LIGHTS;
-    public static final ModConfigSpec.BooleanValue WILDEN_RAIDS;
     public static final ModConfigSpec.BooleanValue SKIP_ARCHWOOD_DUPLICATES;
     public static final ModConfigSpec.IntValue IMBUEMENT_LEVEL_2_ABOVE;
     public static final ModConfigSpec.IntValue IMBUEMENT_LEVEL_3_ABOVE;
@@ -57,8 +55,6 @@ public final class AKConfig {
                 .define("recolor_rituals", true);
         DYE_LIGHTS = b.comment("Give magelight torches, sconce flames and mage lights the colony color (Ars's own light color, not a tint).")
                 .define("dye_lights", true);
-        WILDEN_RAIDS = b.comment("Allow Wilden raids on colonies.")
-                .define("wilden_raids", true);
         BUILDING_COLORS = b.comment("Building types that keep their own color inside their bounds instead of the colony color",
                         "(e.g. Mage Towers in their school's color). Each type has its own toggle in the Source Sanctum.",
                         "Types: ars_kingdom:mage_towers")

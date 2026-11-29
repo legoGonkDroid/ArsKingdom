@@ -71,7 +71,6 @@ public final class HutTests {
         helper.assertTrue(module.get(RulesSettingsModule.DYE_DECOR, !AKConfig.DYE_DECOR.get()) == AKConfig.DYE_DECOR.get(), "dye_decor seed");
         helper.assertTrue(module.get(RulesSettingsModule.OVERRIDE_CUSTOM_COLORS, !AKConfig.OVERRIDE_CUSTOM_COLORS.get())
                 == AKConfig.OVERRIDE_CUSTOM_COLORS.get(), "override_custom_colors seed");
-        helper.assertTrue(module.get(RulesSettingsModule.WILDEN_RAIDS, !AKConfig.WILDEN_RAIDS.get()) == AKConfig.WILDEN_RAIDS.get(), "wilden_raids seed");
         helper.assertTrue(ColonyRules.dyes(null, Category.DECOR) == AKConfig.DYE_DECOR.get(), "no colony: config");
         helper.assertTrue(ColonyRules.undyeOnLeave(null) == AKConfig.UNDYE_ON_LEAVE.get(), "no colony: config");
         helper.succeed();

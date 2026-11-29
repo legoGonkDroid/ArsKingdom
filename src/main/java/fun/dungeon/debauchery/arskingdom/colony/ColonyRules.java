@@ -80,10 +80,6 @@ public final class ColonyRules {
         return rulesModule(colony).map(m -> m.get(entry.settingKey(), fallback)).orElse(fallback);
     }
 
-    public static boolean wildenRaids(IColony colony) {
-        return rule(colony, RulesSettingsModule.WILDEN_RAIDS, AKConfig.WILDEN_RAIDS);
-    }
-
     /** Forget cached Sanctum lookups (each tick, and whenever a Sanctum or its rules change). */
     public static void invalidate() {
         MEMO.clear();
