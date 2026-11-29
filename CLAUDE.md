@@ -22,7 +22,10 @@ matters from them is in this file and `PLAN.md`. `PLAN.md` is the single source 
 - Decisions already made (don't re-litigate): colors only from native 16-dye textures (no tinting); Ars Deco and
   Archwood Colonies are hard requirements; Archwood Collective style for every hut; Archwood blueprints may be used as
   inspiration (2026-11-23); four battlemage schools red/blue/green/purple, tiers = building levels 1–3; Ars Additions'
-  sourcestone wall is allowed in tower blueprints (2026-11-25); no stripped archwood logs anywhere.
+  sourcestone wall is allowed in tower blueprints (2026-11-25); no stripped archwood logs anywhere; colony source store
+  (2026-11-27, PLAN.md M3a): one Heart of the Kingdom per colony, placed only inside the Sanctum, source stays with the
+  colony when it's broken, capacity grows with Sanctum level + citizens + research, crafting huts queue FIFO,
+  battlemage refills skip the queue and come first, the Heart is a spinning heart dyed as an Ars Deco target.
 - Commit / push / tag only when the user asks.
 
 ## Setting up on a new machine
@@ -134,9 +137,9 @@ and must look like they belong in Archwood Collective, modelled on Archwood's bu
   Structurize scan tool (scans land in `<game dir>/blueprints/<player>/scans/`). Pack icons: `tools/gen_pack_icons.py`. CurseForge logo: `tools/render_logo.py` → `art/curseforge_logo.png`.
 
 ## Current state (update this section whenever you stop working)
-_Last updated 2026-11-28._
-- Branch: **`structure-rework`**. Pushed up to the `WIP` commit (`bf1447f`, Chunk 11). Everything since (chunks 12–13,
-  the battlemage strength pass, bug fixes) is **uncommitted**. `main` holds release 0.0.1 (chunks 0–9). Merge
+_Last updated 2026-11-29._
+- Branch: **`structure-rework`** (pushed). Chunks 12–13 and the battlemage strength pass are committed and merged with
+  the user's 2026-11-27 plan rework (M3a, Chunk 11b). `main` holds release 0.0.1 (chunks 0–9). Merge
   `structure-rework` into `main` when the user is happy with it.
 - Done and tested in game: chunks 0–13 (Imbuement Hall and Artificer's Hall passed 2026-11-28).
 - Battlemage strength pass (PLAN.md, before Chunk 11): implemented, waiting on the user's in-game test (tunables in the
@@ -144,4 +147,8 @@ _Last updated 2026-11-28._
 - Open items carried forward: level 2–3 blueprints for the Source Sanctum, Arcanist Workshop, Imbuement Hall and
   Artificer's Hall (all level 1 only; the halls' level 2–3 design also decides parallel machines).
 - Parked by the user (2026-11-28): colony-made tier 2–3 battlemage armor (the `armor_upgrade` stretch item in Chunk 13).
-- Next chunk: **Chunk 14, Arcana research** (start when the user asks).
+- **Order note:** the 2026-11-27 plan put **Chunk 11b (colony source store, Heart of the Kingdom; PLAN.md M3a)** before
+  Chunk 12, but chunks 12–13 were built 2026-11-28 on the old jars model, before that commit was merged. 11b is still
+  to do. It moves the halls, the Arcanist and the battlemages onto the store (open items under chunks 11b, 12 and 13),
+  and Chunk 14's Sanctum Efficiency/Capacity research needs its code.
+- Next: Chunk 11b, then Chunk 14 (Arcana research, with Colony Heraldry); the user picks the order.
