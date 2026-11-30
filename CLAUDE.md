@@ -197,9 +197,8 @@ and must look like they belong in Archwood Collective, modelled on Archwood's bu
 
 ## Current state (update this section whenever you stop working)
 _Last updated 2026-11-30._
-- Branch **`structure-rework`**, to be merged into `main` after the user's final test round (`main` holds release 0.0.1, chunks
-  0-9). Everything is committed and pushed on this branch. After the merge, update
-  the branch in the workspace's `structure.json`.
+- Branch **`main`** (`structure-rework` was merged on 2026-11-30). Release 0.0.2 was tagged the same day; in-game tests below were
+  still open at the time.
 - All planned work is built; 83 gametests pass. FTB Quests integration is paused (`docs/future-additions.md`).
 
 **Final in-game tests (the user ticks these):**
