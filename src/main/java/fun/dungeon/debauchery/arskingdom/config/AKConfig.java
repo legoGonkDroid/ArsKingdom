@@ -3,6 +3,7 @@ package fun.dungeon.debauchery.arskingdom.config;
 import fun.dungeon.debauchery.arskingdom.colony.BuildingColors;
 import fun.dungeon.debauchery.arskingdom.colony.ColonyDye;
 import java.util.List;
+import fun.dungeon.debauchery.arskingdom.source.OverflowAlgorithm;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
@@ -25,7 +26,14 @@ public final class AKConfig {
     public static final ModConfigSpec.IntValue ARTIFICER_LEVEL_2_ABOVE;
     public static final ModConfigSpec.BooleanValue ARTIFICER_ARS_NOUVEAU_ONLY;
     public static final ModConfigSpec.IntValue ARTIFICER_LEVEL_3_ABOVE;
+    public static final ModConfigSpec.EnumValue<OverflowAlgorithm> OVERFLOW_ALGORITHM;
+    public static final ModConfigSpec.IntValue OVERFLOW_PER_JAR;
     public static final ModConfigSpec.DoubleValue KEEPER_EFFICIENCY;
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> SANCTUM_BASE_CAPACITY;
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> SANCTUM_CAPACITY_PER_CITIZEN;
+    public static final ModConfigSpec.ConfigValue<List<? extends Double>> SANCTUM_GENERATION_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue SOURCEBERRY_FOOD_MULTIPLIER;
+    public static final ModConfigSpec.IntValue SOURCE_WAIT_BLOCKED_SECONDS;
     public static final ModConfigSpec.IntValue BATTLEMAGE_ATTACK_DELAY;
     public static final ModConfigSpec.IntValue BATTLEMAGE_BONUS_AMPLIFY;
     public static final ModConfigSpec.DoubleValue BATTLEMAGE_MANA_COST_MULTIPLIER;
@@ -81,6 +89,29 @@ public final class AKConfig {
                 .defineInRange("backstop_sweep_minutes", 30, 0, 24 * 60);
         b.pop();
 
+        b.comment("Colony source store: the Heart of the Kingdom (M3a). Lists are indexed by Source Sanctum level 0-5",
+                "(0 = no Sanctum). Capacity = (base + citizens x per_citizen) x (1 + Sanctum Capacity research).").push("source_store");
+        SANCTUM_BASE_CAPACITY = b.comment("Heart capacity by Sanctum level, before citizens.")
+                .defineList("base_capacity", List.of(10_000, 25_000, 100_000, 500_000, 2_500_000, 25_000_000),
+                        () -> 0, o -> o instanceof Integer i && i >= 0);
+        SANCTUM_CAPACITY_PER_CITIZEN = b.comment("Capacity each citizen adds, by Sanctum level.")
+                .defineList("capacity_per_citizen", List.of(0, 500, 1_500, 5_000, 20_000, 100_000),
+                        () -> 0, o -> o instanceof Integer i && i >= 0);
+        SANCTUM_GENERATION_MULTIPLIER = b.comment("Source the keeper makes per item, multiplied by this, by Sanctum level.")
+                .defineList("generation_multiplier", List.of(1.0, 1.0, 1.5, 2.0, 3.0, 5.0),
+                        () -> 1.0, o -> o instanceof Double d && d >= 0);
+        SOURCEBERRY_FOOD_MULTIPLIER = b.comment("Foods in #ars_kingdom:sanctum/sourceberry_foods are worth this many times their Mycelial value.")
+                .defineInRange("sourceberry_food_multiplier", 3.0, 0.0, 100.0);
+        SOURCE_WAIT_BLOCKED_SECONDS = b.comment("A citizen waiting this long for source from the Heart shows a blocking message.")
+                .defineInRange("source_wait_blocked_seconds", 60, 1, 3600);
+        OVERFLOW_ALGORITHM = b.comment("Where source the keeper makes goes once the Heart is full: which of the colony's source jars (any jar in its",
+                        "loaded claimed chunks, in a building or not) gets it. ROUND_ROBIN: each jar in turn gets overflow_per_jar.",
+                        "NONE: nowhere; the keeper stops while the Heart is full.")
+                .defineEnum("overflow_algorithm", OverflowAlgorithm.ROUND_ROBIN);
+        OVERFLOW_PER_JAR = b.comment("Source a jar gets per turn.")
+                .defineInRange("overflow_per_jar", 1000, 1, 1_000_000);
+        b.pop();
+
         b.comment("Source Sanctum keeper.").push("keeper");
         KEEPER_EFFICIENCY = b.comment("Multiplier on the source a keeper makes per fuel item.",
                         "Base: burn time / 12 (as Ars's Volcanic Sourcelink; coal = 133), x Sanctum level x (1 + Mana / 50).")
@@ -117,7 +148,7 @@ public final class AKConfig {
                 .defineInRange("artificer_level_3_above", 10000, 0, Integer.MAX_VALUE);
         ARTIFICER_ARS_NOUVEAU_ONLY = b.comment("Only give the Artificer the apparatus recipes Ars Nouveau itself ships (not addons' or other mods'),",
                         "judged by the mod jar the recipe file comes from. Read when recipes are imported (server start, /reload).")
-                .define("artificer_ars_nouveau_only", true);
+                .define("artificer_ars_nouveau_only", false);
         b.pop();
 
         SPEC = b.build();

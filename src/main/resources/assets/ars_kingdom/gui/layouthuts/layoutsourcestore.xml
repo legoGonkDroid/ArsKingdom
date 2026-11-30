@@ -1,0 +1,10 @@
+<window xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/ldtteam/BlockUI/version/main/src/main/resources/assets/blockui/gui/block_ui.xsd"
+    size="190 244">
+    <image source="minecolonies:textures/gui/builderhut/builder_paper.png" size="190 244"/>
+    <text id="title" size="150 11" pos="20 14" label="$(com.ars_kingdom.gui.sourcestore)" color="black" textalign="MIDDLE"/>
+    <text id="stored" size="160 24" pos="15 40" color="black" wrap="true"/>
+    <text id="heart" size="160 24" pos="15 70" color="black" wrap="true"/>
+    <text id="percoal" size="160 24" pos="15 100" color="black" wrap="true"/>
+    <text id="perpie" size="160 24" pos="15 125" color="black" wrap="true"/>
+    <text id="queue" size="160 24" pos="15 155" color="black" wrap="true"/>
+</window>

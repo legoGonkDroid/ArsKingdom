@@ -17,6 +17,7 @@ import com.minecolonies.apiimp.CommonMinecoloniesAPIImpl;
 import com.minecolonies.core.colony.crafting.CustomRecipe;
 import com.minecolonies.core.colony.crafting.CustomRecipeManager;
 import fun.dungeon.debauchery.arskingdom.ArsKingdom;
+import fun.dungeon.debauchery.arskingdom.source.CraftingSourceCosts;
 import fun.dungeon.debauchery.arskingdom.apparatus.ApparatusMachine;
 import fun.dungeon.debauchery.arskingdom.apparatus.ApparatusMachine.LoadResult;
 import fun.dungeon.debauchery.arskingdom.apparatus.ApparatusRecipeImporter;
@@ -128,24 +129,64 @@ public final class ArtificerTests {
         helper.succeed();
     }
 
-    /** Only Ars Nouveau's own recipes: every addon recipe (Ars Additions is in the dev setup) is left out. */
+    /**
+     * Addon recipes are imported too (Ars Additions is in the dev setup): every apparatus recipe the hall can run, except
+     * items Archwood's crafters make. The config option's test (which jar a recipe comes from) still works.
+     */
     @GameTest(template = EMPTY)
-    public static void onlyArsNouveauRecipes(GameTestHelper helper) {
+    public static void addonRecipesImported(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
-        Set<ResourceLocation> ids = CustomRecipeManager.getInstance().getRecipes(ApparatusRecipeImporter.CRAFTER).stream()
+        var manager = CustomRecipeManager.getInstance();
+        Set<ResourceLocation> ids = manager.getRecipes(ApparatusRecipeImporter.CRAFTER).stream()
                 .map(CustomRecipe::getRecipeId).collect(Collectors.toSet());
-        int addonRecipes = 0;
+        Set<Item> archwood = fun.dungeon.debauchery.arskingdom.imbuement.ImbuementRecipeImporter.archwoodOutputs(manager);
+        int addons = 0;
         for (var holder : server.getRecipeManager().getAllRecipesFor(com.hollingsworth.arsnouveau.setup.registry.RecipeRegistry.APPARATUS_TYPE.get())) {
-            boolean ars = ApparatusRecipeImporter.fromArsNouveau(server, holder.id());
-            boolean imported = ids.contains(ApparatusRecipeImporter.idFor(holder.id()));
-            if (!ars) {
-                addonRecipes++;
-                helper.assertTrue(!imported, holder.id() + " (from " + ApparatusRecipeImporter.sourcePack(server, holder.id()) + ") must not be imported");
+            CustomRecipe converted = ApparatusRecipeImporter.convert(holder.id(), holder.value());
+            boolean expected = converted != null && !archwood.contains(converted.getPrimaryOutput().getItem());
+            helper.assertTrue(ids.contains(ApparatusRecipeImporter.idFor(holder.id())) == expected, holder.id() + ": imported should be " + expected);
+            if (expected && !ApparatusRecipeImporter.fromArsNouveau(server, holder.id())) {
+                addons++;
             }
         }
-        helper.assertTrue(addonRecipes > 0, "the dev setup has addon apparatus recipes (Ars Additions) to leave out");
+        helper.assertTrue(addons > 0, "the dev setup's addon apparatus recipes (Ars Additions) are imported");
         helper.assertTrue(ApparatusRecipeImporter.fromArsNouveau(server, ResourceLocation.fromNamespaceAndPath("ars_nouveau", AMULET)),
                 "an Ars recipe is recognised as Ars Nouveau's");
+        helper.succeed();
+    }
+
+    /** Recipes the hall could never run aren't imported: they would jam the Artificer. */
+    @GameTest(template = EMPTY)
+    public static void impossibleRecipesSkipped(GameTestHelper helper) {
+        EnchantingApparatusRecipe r = ars(helper, AMULET);
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("test", "x");
+        for (int cost : new int[] {ApparatusRecipeImporter.MAX_SOURCE, ApparatusRecipeImporter.MAX_SOURCE + 1}) {
+            var recipe = new EnchantingApparatusRecipe(r.reagent(), r.result(), r.pedestalItems(), cost, r.keepNbtOfReagent());
+            helper.assertTrue((ApparatusRecipeImporter.convert(id, recipe) != null) == (cost <= ApparatusRecipeImporter.MAX_SOURCE), "source " + cost);
+        }
+        List<net.minecraft.world.item.crafting.Ingredient> nine = java.util.Collections.nCopies(9, r.reagent());
+        helper.assertTrue(ApparatusRecipeImporter.convert(id, new EnchantingApparatusRecipe(r.reagent(), r.result(), nine, 0, false)) == null, "9 pedestal items");
+        helper.succeed();
+    }
+
+    /** The Artificer also crafts the three spellbooks by hand, for source. */
+    @GameTest(template = EMPTY)
+    public static void spellbookRecipes(GameTestHelper helper) {
+        int[] costs = {500, 1500, 4000};
+        String[] books = {"novice", "apprentice", "archmage"};
+        for (int i = 0; i < books.length; i++) {
+            Item book = item("ars_nouveau:" + books[i] + "_spell_book");
+            CustomRecipe recipe = CustomRecipeManager.getInstance().getRecipes(ApparatusRecipeImporter.CRAFTER).stream()
+                    .filter(c -> c.getPrimaryOutput().is(book)).findFirst().orElse(null);
+            helper.assertTrue(recipe != null && !recipe.getInputs().isEmpty() && recipe.getRecipeStorage() != null, books[i] + ": recipe");
+            helper.assertTrue(recipe.getRecipeStorage().getIntermediate() != BlockRegistry.ENCHANTING_APP_BLOCK.get(), books[i] + ": by hand");
+            helper.assertTrue(CraftingSourceCosts.cost(new ItemStack(book, 2)) == 2 * costs[i], books[i] + ": source cost");
+        }
+        helper.assertTrue(CraftingSourceCosts.cost(item("minecraft:stick")) == 0, "unpriced items are free");
+        java.util.Map<Item, Integer> parsed = new java.util.HashMap<>();
+        CraftingSourceCosts.parse(ArsKingdom.id("test"), com.google.gson.JsonParser.parseString(
+                "{\"costs\": {\"minecraft:book\": 7, \"nosuchmod:thing\": 9}}").getAsJsonObject(), parsed);
+        helper.assertTrue(parsed.size() == 1 && parsed.get(item("minecraft:book")) == 7, "parsed " + parsed);
         helper.succeed();
     }
 
@@ -270,7 +311,14 @@ public final class ArtificerTests {
     @GameTest(template = EMPTY)
     public static void blueprintLoads(GameTestHelper helper) {
         StructurePacks.waitUntilFinishedLoading();
-        String file = "mystic/artificerhall1.blueprint";
+        for (int level = 1; level <= BuildingArtificerHall.BLUEPRINT_LEVELS; level++) {
+            checkBlueprint(helper, level);
+        }
+        helper.succeed();
+    }
+
+    private static void checkBlueprint(GameTestHelper helper, int hallLevel) {
+        String file = "mystic/artificerhall" + hallLevel + ".blueprint";
         Blueprint bp = StructurePacks.getBlueprint("Ars Kingdom (Archwood Collective)", file, helper.getLevel().registryAccess());
         helper.assertTrue(bp != null, file + " not found");
         BlockState anchor = bp.getBlockState(bp.getPrimaryBlockOffset());
@@ -295,30 +343,30 @@ public final class ArtificerTests {
                 }
             }
         }
-        helper.assertTrue(apparatuses.size() == 1, file + ": level 1 has one apparatus, got " + apparatuses.size());
-        BlockPos a = apparatuses.get(0);
-        helper.assertTrue(bp.getBlockState(a.below()).is(BlockRegistry.ARCANE_CORE_BLOCK.get()), file + ": the apparatus stands on a core");
-        int pedestals = 0, jars = 0;
-        for (int x = 0; x < bp.getSizeX(); x++) {
-            for (int y = 0; y < bp.getSizeY(); y++) {
-                for (int z = 0; z < bp.getSizeZ(); z++) {
-                    BlockState st = bp.getBlockState(new BlockPos(x, y, z));
-                    int dx = Math.abs(x - a.getX()), dy = Math.abs(y - a.getY()), dz = Math.abs(z - a.getZ());
-                    if (st.is(BlockRegistry.ARCANE_PEDESTAL.get()) && dx <= 3 && dy <= 3 && dz <= 3) {
-                        pedestals++;
-                    }
-                    if (st.is(block("ars_nouveau:source_jar")) && dx <= 10 && dy <= 10 && dz <= 10) {
-                        jars++;
+        helper.assertTrue(apparatuses.size() == hallLevel, file + ": one apparatus per level, got " + apparatuses.size());
+        for (BlockPos a : apparatuses) {
+            helper.assertTrue(bp.getBlockState(a.below()).is(BlockRegistry.ARCANE_CORE_BLOCK.get()), file + ": the apparatus stands on a core");
+            int pedestals = 0, jars = 0;
+            for (int x = 0; x < bp.getSizeX(); x++) {
+                for (int y = 0; y < bp.getSizeY(); y++) {
+                    for (int z = 0; z < bp.getSizeZ(); z++) {
+                        BlockState st = bp.getBlockState(new BlockPos(x, y, z));
+                        int dx = Math.abs(x - a.getX()), dy = Math.abs(y - a.getY()), dz = Math.abs(z - a.getZ());
+                        if (st.is(BlockRegistry.ARCANE_PEDESTAL.get()) && dx <= 3 && dy <= 3 && dz <= 3) {
+                            pedestals++;
+                        }
+                        if (st.is(block("ars_nouveau:source_jar")) && dx <= 10 && dy <= 10 && dz <= 10) {
+                            jars++;
+                        }
                     }
                 }
             }
+            helper.assertTrue(pedestals == 8, file + ": 8 pedestals within 3 blocks, got " + pedestals);
+            helper.assertTrue(jars >= 1, file + ": jars within 10 blocks, got " + jars);
         }
-        helper.assertTrue(pedestals == 8, file + ": 8 pedestals within 3 blocks, got " + pedestals);
-        helper.assertTrue(jars >= 1, file + ": jars within 10 blocks, got " + jars);
-        helper.succeed();
     }
 
-    /** A built Artificer's Hall is served by the Sanctum keeper (before the Sanctum) and learns its recipes. */
+    /** A built Artificer's Hall learns its recipes. */
     @GameTest(template = EMPTY, timeoutTicks = 200)
     public static void hallServedAndLearns(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -326,10 +374,7 @@ public final class ArtificerTests {
                 FakePlayerFactory.getMinecraft(level), "ak_artificer_test", "Ars Kingdom (Archwood Collective)");
         helper.assertTrue(colony != null, "colony not created");
         try {
-            BuildingSourceSanctum sanctum = (BuildingSourceSanctum) hut(helper, colony, new BlockPos(1, 3, 5), AKBlocks.SOURCE_SANCTUM.get());
             BuildingArtificerHall hall = (BuildingArtificerHall) hut(helper, colony, new BlockPos(5, 3, 5), AKBlocks.ARTIFICER_HALL.get());
-            helper.assertTrue(sanctum.servedAreas().size() == 2, "a built Artificer's Hall is served");
-            helper.assertTrue(sanctum.servedAreas().get(0).getA().equals(hall.getCorners().getA()), "the hall comes before the Sanctum");
             hall.getFirstModuleOccurance(IAssignsJob.class).assignCitizen(colony.getCitizenManager().createAndRegisterCivilianData());
             ArtificerCraftingModule crafting = hall.getFirstModuleOccurance(ArtificerCraftingModule.class);
             crafting.checkForWorkerSpecificRecipes();

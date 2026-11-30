@@ -78,6 +78,20 @@ public final class ImbuementRecipeImporter {
         return added;
     }
 
+    /** The source cost of the Ars recipe behind one of our recipe ids ({@link #idFor}), or 0 if it's gone. */
+    public static int sourceCost(MinecraftServer server, @Nullable ResourceLocation ourId) {
+        if (ourId == null || !ourId.getNamespace().equals(ArsKingdom.MODID) || !ourId.getPath().startsWith("imbuement/")) {
+            return 0;
+        }
+        String rest = ourId.getPath().substring("imbuement/".length());
+        int slash = rest.indexOf('/');
+        if (slash < 0) {
+            return 0;
+        }
+        var holder = server.getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath(rest.substring(0, slash), rest.substring(slash + 1))).orElse(null);
+        return holder != null && holder.value() instanceof ImbuementRecipe recipe ? recipe.getSource() : 0;
+    }
+
     /** Our recipe id for an Ars recipe: {@code ars_kingdom:imbuement/<namespace>/<path>}. */
     public static ResourceLocation idFor(ResourceLocation arsId) {
         return ArsKingdom.id("imbuement/" + arsId.getNamespace() + "/" + arsId.getPath());

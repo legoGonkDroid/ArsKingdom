@@ -5,7 +5,7 @@ Every research sits in Archwood Colonies' existing "Ars Nouveau" branch (archwoo
 branch file of our own. Effects live in researches/effects/<name>.json, research in researches/arcana/<name>.json.
 
   * Hut unlocks. MineColonies locks a hut while some research grants the effect `<ns>:effects/<hut block id>`:
-    the four Mage Towers, the Arcanist Workshop and the Artificer's Hall need Archwood's "Ars Crafting Recipes" first
+    the four Mage Towers and the Artificer's Hall need Archwood's "Ars Crafting Recipes" first
     (it also unlocks Archwood's Arcanist armor). The Imbuement Hall is a root. The Source Sanctum stays unlocked.
   * Battlemage Damage I-III (+15/30/50% damage) and Battlemage Mana I-III (+25/50/100% max mana and regen).
   * Colony Mana Flow I-III (+10/25/50% Ars mana regen) and Colony Mana Well I-III (+10/25/50% max mana) for colony
@@ -78,9 +78,6 @@ def tiered(base, names, subtitles, icon, effect_id, costs_by_tier, parent=None, 
 def build():
     # ---- hut unlocks -------------------------------------------------------------------------------------------
     hut = lambda block: effect(block, [1.0])
-    research("arcanistworkshop", "Arcanist Workshop", "Unlocks the Arcanist Workshop, where spellbooks are crafted for source.",
-             "ars_kingdom:blockhutarcanistworkshop", 2, [item(GEM, 16), item("minecraft:book", 8)],
-             effects=[(hut("blockhutarcanistworkshop"), 1)], parent=ARCHWOOD_CRAFTING)
     for school, essence in ESSENCE.items():
         research(f"magetower{school}", f"{SCHOOL_NAME[school]} Mage Tower",
                  f"Unlocks the {SCHOOL_NAME[school]} Mage Tower and its battlemages.",

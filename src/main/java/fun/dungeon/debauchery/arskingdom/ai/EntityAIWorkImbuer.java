@@ -10,11 +10,13 @@ import com.minecolonies.api.entity.ai.statemachine.states.IAIState;
 import com.minecolonies.api.entity.citizen.VisibleCitizenStatus;
 import com.minecolonies.core.colony.interactionhandling.StandardInteraction;
 import com.minecolonies.core.entity.ai.workers.crafting.AbstractEntityAICrafting;
-import fun.dungeon.debauchery.arskingdom.arcanist.ArcanistStatus;
+import fun.dungeon.debauchery.arskingdom.source.SourceStatus;
 import fun.dungeon.debauchery.arskingdom.building.BuildingImbuementHall;
 import fun.dungeon.debauchery.arskingdom.imbuement.ImbuementMachine;
 import fun.dungeon.debauchery.arskingdom.imbuement.ImbuementMachine.LoadResult;
 import fun.dungeon.debauchery.arskingdom.job.JobImbuer;
+import fun.dungeon.debauchery.arskingdom.source.SourceDraw;
+import fun.dungeon.debauchery.arskingdom.source.StagingJars;
 import fun.dungeon.debauchery.arskingdom.job.JobImbuer.Blocked;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -49,7 +51,7 @@ public class EntityAIWorkImbuer extends AbstractEntityAICrafting<JobImbuer, Buil
     public static final String PEDESTALS_KEY = "com.ars_kingdom.interaction.imbuer.pedestals";
 
     private enum ImbuerState implements IAIState {
-        IMBUE_LOAD(false), IMBUE_WAIT(false), IMBUE_COLLECT(false), IMBUE_RECOVER(false);
+        IMBUE_STAGE(false), IMBUE_LOAD(false), IMBUE_WAIT(false), IMBUE_COLLECT(false), IMBUE_RECOVER(false);
 
         private final boolean okayToEat;
 
@@ -68,15 +70,33 @@ public class EntityAIWorkImbuer extends AbstractEntityAICrafting<JobImbuer, Buil
 
     /** The chamber the current craft runs on. */
     private BlockPos chamber;
+    /** Tries spent waiting for a coworker to put shared ingredients back. */
+    private int coworkerWaits;
 
     @SuppressWarnings("unchecked")
     public EntityAIWorkImbuer(JobImbuer job) {
         super(job);
         super.registerTargets(
+                new AITarget<IAIState>(ImbuerState.IMBUE_STAGE, this::stageSource, 20),
                 new AITarget<IAIState>(ImbuerState.IMBUE_LOAD, this::loadChamber, 10),
                 new AITarget<IAIState>(ImbuerState.IMBUE_WAIT, this::waitForChamber, WAIT_TICKS),
                 new AITarget<IAIState>(ImbuerState.IMBUE_COLLECT, this::collectFromChamber, 10),
                 new AITarget<IAIState>(ImbuerState.IMBUE_RECOVER, this::recoverLeftovers, 10));
+    }
+
+    /** Takes a machine (claiming it, so coworkers leave it alone), or lets go of the current one with null. */
+    private void use(BlockPos pos) {
+        chamber = pos;
+        int id = worker.getCitizenData().getId();
+        if (pos == null) {
+            building.claims().release(id);
+        } else {
+            building.claims().claim(pos, id);
+        }
+    }
+
+    private boolean claimedByCoworker(BlockPos pos) {
+        return building.claims().heldByOther(pos, worker.getCitizenData().getId());
     }
 
     @Override
@@ -88,14 +108,12 @@ public class EntityAIWorkImbuer extends AbstractEntityAICrafting<JobImbuer, Buil
         return storage != null && storage.getIntermediate() == BlockRegistry.IMBUEMENT_BLOCK.get();
     }
 
-    /** A chamber in the hall holding leftovers, or null. Only checked between crafts ({@code chamber} unset). */
+    /** A chamber in the hall holding leftovers, or null. Skips coworkers' chambers. */
     private BlockPos leftoverChamber() {
-        if (chamber != null) {
-            return null;
-        }
+        use(null);                                   // only called between crafts
         ServerLevel level = (ServerLevel) world;
         for (BlockPos pos : building.chambers()) {
-            if (ImbuementMachine.hasLeftovers(level, pos)) {
+            if (!claimedByCoworker(pos) && ImbuementMachine.hasLeftovers(level, pos)) {
                 return pos;
             }
         }
@@ -108,7 +126,7 @@ public class EntityAIWorkImbuer extends AbstractEntityAICrafting<JobImbuer, Buil
         if (next == GET_RECIPE || next == QUERY_ITEMS) {
             BlockPos leftovers = leftoverChamber();
             if (leftovers != null) {
-                chamber = leftovers;
+                use(leftovers);
                 return ImbuerState.IMBUE_RECOVER;
             }
         }
@@ -119,9 +137,16 @@ public class EntityAIWorkImbuer extends AbstractEntityAICrafting<JobImbuer, Buil
     protected IAIState getRecipe() {
         BlockPos leftovers = leftoverChamber();
         if (leftovers != null) {
-            chamber = leftovers;
+            use(leftovers);
             return ImbuerState.IMBUE_RECOVER;
         }
+        if (coworkerWaits < HallCoworkers.MAX_WAITS && HallCoworkers.coworkerHasIngredients(building, building.claims(),
+                worker.getCitizenData(), job.getCurrentTask())) {
+            coworkerWaits++;
+            setDelay(RETRY_DELAY);
+            return GET_RECIPE;
+        }
+        coworkerWaits = 0;
         return super.getRecipe();
     }
 
@@ -134,7 +159,7 @@ public class EntityAIWorkImbuer extends AbstractEntityAICrafting<JobImbuer, Buil
             return getState();
         }
         boolean all = ImbuementMachine.clear((ServerLevel) world, chamber, worker.getInventoryCitizen());
-        chamber = null;
+        use(null);
         job.setProgress(0);
         return all ? GET_RECIPE : INVENTORY_FULL;
     }
@@ -155,8 +180,8 @@ public class EntityAIWorkImbuer extends AbstractEntityAICrafting<JobImbuer, Buil
         ItemStack output = currentRecipeStorage.getPrimaryOutput();
         // An output from an interrupted craft first.
         for (BlockPos pos : chambers) {
-            if (ImbuementMachine.isDone(level, pos, output)) {
-                chamber = pos;
+            if (!claimedByCoworker(pos) && ImbuementMachine.isDone(level, pos, output)) {
+                use(pos);
                 return ImbuerState.IMBUE_COLLECT;
             }
         }
@@ -167,10 +192,10 @@ public class EntityAIWorkImbuer extends AbstractEntityAICrafting<JobImbuer, Buil
                 continue;
             }
             anyBigEnough = true;
-            if (ImbuementMachine.chamber(level, pos).getStack().isEmpty()) {
-                chamber = pos;
+            if (!claimedByCoworker(pos) && ImbuementMachine.chamber(level, pos).getStack().isEmpty()) {
+                use(pos);
                 job.setBlocked(Blocked.NONE);
-                return ImbuerState.IMBUE_LOAD;
+                return ImbuerState.IMBUE_STAGE;
             }
         }
         if (!anyBigEnough) {
@@ -189,6 +214,31 @@ public class EntityAIWorkImbuer extends AbstractEntityAICrafting<JobImbuer, Buil
         return START_WORKING;
     }
 
+    /**
+     * Stages the recipe's source (M3a): draws what the jars beside the chamber don't already hold from the colony's
+     * Heart, through the queue, into those jars. Waits (polling every 5 s) while the queue says so. With no jar beside
+     * the chamber there's nothing to stage into, and the chamber makes its own source, slowly.
+     */
+    private IAIState stageSource() {
+        if (!isImbuement(currentRecipeStorage) || chamber == null) {
+            return START_WORKING;
+        }
+        ServerLevel level = (ServerLevel) world;
+        int cost = fun.dungeon.debauchery.arskingdom.imbuement.ImbuementRecipeImporter.sourceCost(level.getServer(), currentRecipeStorage.getRecipeSource());
+        int needed = Math.min(StagingJars.needed(level, chamber, StagingJars.IMBUEMENT_RANGE, cost),
+                StagingJars.room(level, chamber, StagingJars.IMBUEMENT_RANGE));
+        if (needed > 0) {
+            SourceDraw.Result draw = SourceDraw.tryDraw(building.getColony(), worker.getCitizenData().getId(), needed);
+            SourceDraw.show(worker.getCitizenData(), draw);
+            if (!draw.granted()) {
+                setDelay(RETRY_DELAY);
+                return getState();
+            }
+            StagingJars.deposit(building.getColony(), level, chamber, StagingJars.IMBUEMENT_RANGE, needed);
+        }
+        return ImbuerState.IMBUE_LOAD;
+    }
+
     private IAIState loadChamber() {
         if (!isImbuement(currentRecipeStorage) || chamber == null) {
             return START_WORKING;
@@ -203,12 +253,12 @@ public class EntityAIWorkImbuer extends AbstractEntityAICrafting<JobImbuer, Buil
                 return ImbuerState.IMBUE_WAIT;
             }
             case BUSY -> {
-                chamber = null;
+                use(null);
                 job.setProgress(0);
                 return GET_RECIPE;                   // someone else filled it: pick again
             }
             case NO_CHAMBER -> {
-                chamber = null;
+                use(null);
                 return START_WORKING;
             }
             case TOO_FEW_PEDESTALS -> {
@@ -216,7 +266,7 @@ public class EntityAIWorkImbuer extends AbstractEntityAICrafting<JobImbuer, Buil
             }
             default -> {
                 // Missing items, full inventory, or the chamber refused the reagent: drop the craft, keep the order.
-                chamber = null;
+                use(null);
                 job.setProgress(0);
                 setDelay(RETRY_DELAY);
                 return START_WORKING;
@@ -230,14 +280,19 @@ public class EntityAIWorkImbuer extends AbstractEntityAICrafting<JobImbuer, Buil
         }
         ServerLevel level = (ServerLevel) world;
         if (ImbuementMachine.chamber(level, chamber) == null) {
-            chamber = null;                          // the chamber was broken: its item dropped in the world
+            use(null);                          // the chamber was broken: its item dropped in the world
+            return START_WORKING;
+        }
+        if (ImbuementMachine.chamber(level, chamber).getStack().isEmpty()) {
+            use(null);                               // someone took the reagent: start over
+            job.setProgress(0);
             return START_WORKING;
         }
         if (ImbuementMachine.isDone(level, chamber, currentRecipeStorage.getPrimaryOutput())) {
             return ImbuerState.IMBUE_COLLECT;
         }
         worker.getCitizenData().setVisibleStatus(ImbuementMachine.isDraining(level, chamber)
-                ? VisibleCitizenStatus.WORKING : ArcanistStatus.NEEDS_SOURCE);
+                ? VisibleCitizenStatus.WORKING : SourceStatus.NEEDS_SOURCE);
         return getState();
     }
 
@@ -250,7 +305,7 @@ public class EntityAIWorkImbuer extends AbstractEntityAICrafting<JobImbuer, Buil
         }
         ItemStack output = ImbuementMachine.collect((ServerLevel) world, chamber, currentRecipeStorage.getPrimaryOutput(),
                 catalysts(), worker.getInventoryCitizen());
-        chamber = null;
+        use(null);
         worker.getCitizenData().setVisibleStatus(VisibleCitizenStatus.WORKING);
         if (output.isEmpty()) {
             job.setProgress(0);
@@ -300,6 +355,6 @@ public class EntityAIWorkImbuer extends AbstractEntityAICrafting<JobImbuer, Buil
     @Override
     public void resetValues() {
         super.resetValues();
-        chamber = null;
+        use(null);
     }
 }

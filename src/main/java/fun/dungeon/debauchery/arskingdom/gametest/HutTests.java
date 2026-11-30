@@ -7,6 +7,7 @@ import com.minecolonies.api.items.ItemBlockHut;
 import com.minecolonies.apiimp.CommonMinecoloniesAPIImpl;
 import com.minecolonies.core.tileentities.TileEntityColonyBuilding;
 import fun.dungeon.debauchery.arskingdom.ArsKingdom;
+import fun.dungeon.debauchery.arskingdom.building.BuildingSourceSanctum;
 import fun.dungeon.debauchery.arskingdom.building.modules.RulesSettingsModule;
 import fun.dungeon.debauchery.arskingdom.colony.ColonyRules;
 import fun.dungeon.debauchery.arskingdom.compat.ArsDecoBridge.Category;
@@ -77,7 +78,7 @@ public final class HutTests {
     }
 
     /**
-     * The shipped level-1 blueprint loads through Structurize from our pack, is anchored on the Sanctum hut,
+     * Every level's blueprint loads through Structurize from our pack, is anchored on the Sanctum hut,
      * and every block in its palette resolved (an unknown id would load as air).
      */
     @GameTest(template = EMPTY, timeoutTicks = 400)
@@ -85,20 +86,35 @@ public final class HutTests {
         StructurePacks.waitUntilFinishedLoading();
         String pack = "Ars Kingdom (Archwood Collective)";
         helper.assertTrue(StructurePacks.hasPack(pack), "our structure pack should be registered");
-        Blueprint bp = StructurePacks.getBlueprint(pack, "mystic/sourcesanctum1.blueprint", helper.getLevel().registryAccess());
-        helper.assertTrue(bp != null, "mystic/sourcesanctum1.blueprint not found in " + pack);
+        for (int level = 1; level <= BuildingSourceSanctum.BLUEPRINT_LEVELS; level++) {
+            checkSanctum(helper, pack, level);
+        }
+        helper.succeed();
+    }
+
+    private static void checkSanctum(GameTestHelper helper, String pack, int level) {
+        String file = "mystic/sourcesanctum" + level + ".blueprint";
+        Blueprint bp = StructurePacks.getBlueprint(pack, file, helper.getLevel().registryAccess());
+        helper.assertTrue(bp != null, file + " not found in " + pack);
+        BlockPos hut = bp.getPrimaryBlockOffset();
+        helper.assertTrue(hut.equals(new BlockPos(20, 2, 15)), file + ": the hut must stay put between levels, got " + hut);
+        BlockState heart = bp.getBlockState(hut.offset(0, 1, 4));
+        helper.assertTrue(heart.equals(AKBlocks.HEART.get().defaultBlockState()),
+                file + ": the Heart stands on the dais, exactly as the block's default state (so upgrades skip it), got " + heart);
+        helper.assertTrue(java.util.Arrays.stream(bp.getPalette()).noneMatch(s -> s.is(
+                com.hollingsworth.arsnouveau.setup.registry.BlockRegistry.RITUAL_BLOCK.get())), file + ": no ritual brazier");
         BlockState anchor = bp.getBlockState(bp.getPrimaryBlockOffset());
         helper.assertTrue(anchor.is(AKBlocks.SOURCE_SANCTUM.get()), "anchor should be the Sanctum hut, got " + anchor);
         long airInPalette = java.util.Arrays.stream(bp.getPalette()).filter(st -> st.is(Blocks.AIR)).count();
         helper.assertTrue(airInPalette == 1, "only plain air may be air; an unknown block id loaded as air (" + airInPalette + ")");
-        helper.assertTrue(bp.getSizeX() == 29 && bp.getSizeZ() == 29, "plot should be 29x29, got " + bp.getSizeX() + "x" + bp.getSizeZ());
+        helper.assertTrue(bp.getSizeX() == 41 && bp.getSizeY() == 40 && bp.getSizeZ() == 41, file + ": plot should be 41x40x41, got " + bp.getSizeX() + "x" + bp.getSizeZ());
         helper.assertTrue(java.util.Arrays.stream(bp.getPalette()).noneMatch(s -> s.getBlock().getDescriptionId().contains("stripped")),
                 "no stripped logs: the pack makes archwood logs glow");
         for (BlockState st : bp.getPalette()) {
             String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath();
             if (id.endsWith("sconce") || id.equals("magelight_torch")) {
-                var level = st.getBlock().getStateDefinition().getProperty("level");
-                helper.assertTrue(level != null && st.getValue(level).toString().equals("15"), id + " must be placed lit (level 15): " + st);
+                var lit = st.getBlock().getStateDefinition().getProperty("level");
+                helper.assertTrue(lit != null && st.getValue(lit).toString().equals("15"), id + " must be placed lit (level 15): " + st);
             }
             if (id.equals("arcane_pedestal")) {
                 var facing = st.getBlock().getStateDefinition().getProperty("facing");
@@ -114,6 +130,5 @@ public final class HutTests {
                     net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath().equals(color + "_archwood_log")),
                     "the Sanctum should use " + color + " archwood logs");
         }
-        helper.succeed();
     }
 }

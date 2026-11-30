@@ -10,8 +10,6 @@ import com.minecolonies.core.colony.buildings.moduleviews.WorkerBuildingModuleVi
 import com.minecolonies.core.colony.buildings.views.EmptyView;
 import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 import fun.dungeon.debauchery.arskingdom.building.BuildingSourceSanctum;
-import fun.dungeon.debauchery.arskingdom.building.BuildingArcanistWorkshop;
-import fun.dungeon.debauchery.arskingdom.building.modules.ArcanistCraftingModule;
 import fun.dungeon.debauchery.arskingdom.building.BuildingImbuementHall;
 import fun.dungeon.debauchery.arskingdom.building.modules.ImbuerCraftingModule;
 import fun.dungeon.debauchery.arskingdom.building.BuildingArtificerHall;
@@ -47,6 +45,12 @@ public final class AKBuildings {
                     () -> new WorkerBuildingModule(AKJobs.SOURCE_KEEPER.get(), Skill.Mana, Skill.Focus, false, b -> 1),
                     () -> WorkerBuildingModuleView::new);
 
+    /** The Sanctum's source tab: the colony store (M3a). */
+    public static final BuildingEntry.ModuleProducer<fun.dungeon.debauchery.arskingdom.building.modules.SourceStoreModule,
+            fun.dungeon.debauchery.arskingdom.building.modules.SourceStoreModuleView> SOURCE_STORE =
+            new BuildingEntry.ModuleProducer<>("ars_kingdom_source_store", fun.dungeon.debauchery.arskingdom.building.modules.SourceStoreModule::new,
+                    () -> fun.dungeon.debauchery.arskingdom.building.modules.SourceStoreModuleView::new);
+
     public static final DeferredHolder<BuildingEntry, BuildingEntry> SOURCE_SANCTUM = BUILDINGS.register(BuildingSourceSanctum.SCHEMATIC,
             () -> new BuildingEntry.Builder()
                     .setBuildingBlock(AKBlocks.SOURCE_SANCTUM.get())
@@ -54,41 +58,16 @@ public final class AKBuildings {
                     .setBuildingViewProducer(() -> EmptyView::new)
                     .setRegistryName(ArsKingdom.id(BuildingSourceSanctum.SCHEMATIC))
                     .addBuildingModuleProducer(SOURCE_KEEPER_WORK)
+                    .addBuildingModuleProducer(SOURCE_STORE)
                     .addBuildingModuleProducer(RULES)
                     .addBuildingModuleProducer(BuildingModules.MIN_STOCK)
                     .addBuildingModuleProducer(BuildingModules.STATS_MODULE)
                     .createBuildingEntry());
 
-    /** The Arcanist: Mana (primary: crafting speed), Focus (secondary: recipe improvement); one per workshop. */
-    public static final BuildingEntry.ModuleProducer<CraftingWorkerBuildingModule, WorkerBuildingModuleView> ARCANIST_WORK =
-            new BuildingEntry.ModuleProducer<>("ars_kingdom_arcanist_work",
-                    () -> new CraftingWorkerBuildingModule(AKJobs.ARCANIST.get(), Skill.Mana, Skill.Focus, false, b -> 1),
-                    () -> WorkerBuildingModuleView::new);
-
-    /** The Arcanist's custom recipes ({@code arcanist_custom}). */
-    public static final BuildingEntry.ModuleProducer<ArcanistCraftingModule, CraftingModuleView> ARCANIST_CRAFT =
-            new BuildingEntry.ModuleProducer<>("ars_kingdom_arcanist_craft",
-                    () -> new ArcanistCraftingModule(AKJobs.ARCANIST.get()),
-                    () -> CraftingModuleView::new);
-
-    public static final DeferredHolder<BuildingEntry, BuildingEntry> ARCANIST_WORKSHOP = BUILDINGS.register(BuildingArcanistWorkshop.SCHEMATIC,
-            () -> new BuildingEntry.Builder()
-                    .setBuildingBlock(AKBlocks.ARCANIST_WORKSHOP.get())
-                    .setBuildingProducer(BuildingArcanistWorkshop::new)
-                    .setBuildingViewProducer(() -> EmptyView::new)
-                    .setRegistryName(ArsKingdom.id(BuildingArcanistWorkshop.SCHEMATIC))
-                    .addBuildingModuleProducer(ARCANIST_WORK)
-                    .addBuildingModuleProducer(ARCANIST_CRAFT)
-                    .addBuildingModuleProducer(BuildingModules.SETTINGS_CRAFTER_RECIPE)
-                    .addBuildingModuleProducer(BuildingModules.CRAFT_TASK_VIEW)
-                    .addBuildingModuleProducer(BuildingModules.MIN_STOCK)
-                    .addBuildingModuleProducer(BuildingModules.STATS_MODULE)
-                    .createBuildingEntry());
-
-    /** The Imbuer: Mana (primary: crafting speed), Knowledge (secondary); one per hall. */
+    /** The Imbuer: Mana (primary: crafting speed), Knowledge (secondary); one per hall level (one per machine). */
     public static final BuildingEntry.ModuleProducer<CraftingWorkerBuildingModule, WorkerBuildingModuleView> IMBUER_WORK =
             new BuildingEntry.ModuleProducer<>("ars_kingdom_imbuer_work",
-                    () -> new CraftingWorkerBuildingModule(AKJobs.IMBUER.get(), Skill.Mana, Skill.Knowledge, false, b -> 1),
+                    () -> new CraftingWorkerBuildingModule(AKJobs.IMBUER.get(), Skill.Mana, Skill.Knowledge, false, b -> Math.max(1, b.getBuildingLevel())),
                     () -> WorkerBuildingModuleView::new);
 
     /** The Imbuer's recipes ({@code imbuer_custom}), imported from Ars's imbuement recipes. */
@@ -111,10 +90,10 @@ public final class AKBuildings {
                     .addBuildingModuleProducer(BuildingModules.STATS_MODULE)
                     .createBuildingEntry());
 
-    /** The Artificer: Mana (primary: crafting speed), Dexterity (secondary); one per hall. */
+    /** The Artificer: Mana (primary: crafting speed), Dexterity (secondary); one per hall level (one per machine). */
     public static final BuildingEntry.ModuleProducer<CraftingWorkerBuildingModule, WorkerBuildingModuleView> ARTIFICER_WORK =
             new BuildingEntry.ModuleProducer<>("ars_kingdom_artificer_work",
-                    () -> new CraftingWorkerBuildingModule(AKJobs.ARTIFICER.get(), Skill.Mana, Skill.Dexterity, false, b -> 1),
+                    () -> new CraftingWorkerBuildingModule(AKJobs.ARTIFICER.get(), Skill.Mana, Skill.Dexterity, false, b -> Math.max(1, b.getBuildingLevel())),
                     () -> WorkerBuildingModuleView::new);
 
     /** The Artificer's recipes ({@code artificer_custom}), imported from Ars's apparatus recipes. */
@@ -142,8 +121,8 @@ public final class AKBuildings {
             new EnumMap<>(MageSchool.class);
 
     /**
-     * Mage Towers, one per registered school. No {@code GUARD_TOOL} module: our equipment types replace the vanilla
-     * guard tools.
+     * Mage Towers, one per registered school, with a Guard Tower's modules. {@code GUARD_TOOL} is the guard scepter's tab (manual
+     * patrol points and guard position), not equipment.
      */
     public static final Map<MageSchool, DeferredHolder<BuildingEntry, BuildingEntry>> MAGE_TOWERS = new EnumMap<>(MageSchool.class);
 
@@ -161,6 +140,7 @@ public final class AKBuildings {
                     .setBuildingViewProducer(() -> AbstractBuildingGuards.View::new)
                     .setRegistryName(ArsKingdom.id(school.hutId()))
                     .addBuildingModuleProducer(work)
+                    .addBuildingModuleProducer(BuildingModules.GUARD_TOOL)
                     .addBuildingModuleProducer(BuildingModules.GUARD_ENTITY_LIST)
                     .addBuildingModuleProducer(BuildingModules.GUARD_SETTINGS)
                     .addBuildingModuleProducer(BuildingModules.MIN_STOCK)

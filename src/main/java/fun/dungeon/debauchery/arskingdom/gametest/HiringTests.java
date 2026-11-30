@@ -9,14 +9,13 @@ import com.minecolonies.api.colony.buildings.modules.ITickingModule;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 import fun.dungeon.debauchery.arskingdom.battlemage.MageSchool;
-import fun.dungeon.debauchery.arskingdom.job.JobArcanist;
 import fun.dungeon.debauchery.arskingdom.job.JobImbuer;
 import fun.dungeon.debauchery.arskingdom.job.JobArtificer;
 import fun.dungeon.debauchery.arskingdom.job.JobBattlemage;
 import fun.dungeon.debauchery.arskingdom.job.JobSourceKeeper;
 import fun.dungeon.debauchery.arskingdom.registry.AKBlocks;
 import fun.dungeon.debauchery.arskingdom.registry.AKEquipmentTypes;
-import fun.dungeon.debauchery.arskingdom.building.modules.ArcanistCraftingModule;
+import fun.dungeon.debauchery.arskingdom.building.modules.ArtificerCraftingModule;
 import com.minecolonies.api.colony.requestsystem.requestable.Tool;
 import com.minecolonies.api.colony.requestsystem.token.IToken;
 import java.util.function.Predicate;
@@ -99,8 +98,6 @@ public final class HiringTests {
                 FakePlayerFactory.getMinecraft(level), "ak_hiring_test", "Ars Kingdom (Archwood Collective)");
         helper.assertTrue(colony != null, "colony not created");
         try {
-            hireFire(helper, colony, hut(helper, colony, new BlockPos(1, 1, 1), AKBlocks.ARCANIST_WORKSHOP.get()),
-                    j -> j instanceof JobArcanist, "Arcanist Workshop");
             hireFire(helper, colony, hut(helper, colony, new BlockPos(3, 1, 1), AKBlocks.SOURCE_SANCTUM.get()),
                     j -> j instanceof JobSourceKeeper, "Source Sanctum");
             hireFire(helper, colony, hut(helper, colony, new BlockPos(5, 1, 1), AKBlocks.MAGE_TOWERS.get(MageSchool.RED).get()),
@@ -115,6 +112,47 @@ public final class HiringTests {
         helper.succeed();
     }
 
+    /** Machine halls: one worker per level, and a machine claimed by one worker is left alone by the others. */
+    @GameTest(template = EMPTY, timeoutTicks = 200)
+    public static void hallsHireOnePerLevel(GameTestHelper helper) {
+        IColony colony = colony(helper, "ak_hall_workers_test");
+        try {
+            int x = 1;
+            for (Block block : new Block[] {AKBlocks.IMBUEMENT_HALL.get(), AKBlocks.ARTIFICER_HALL.get()}) {
+                IBuilding hall = hut(helper, colony, new BlockPos(x, 1, 1), block);
+                x += 3;
+                helper.assertTrue(hall.getMaxBuildingLevel() == 3, block + ": max level " + hall.getMaxBuildingLevel());
+                IAssignsJob jobs = hall.getFirstModuleOccurance(IAssignsJob.class);
+                for (int level = 1; level <= 3; level++) {
+                    hall.setBuildingLevel(level);
+                    helper.assertTrue(jobs.assignCitizen(adult(colony)), block + ": hire at level " + level + " refused");
+                    helper.assertTrue(!jobs.assignCitizen(adult(colony)), block + ": level " + level + " hired too many");
+                    helper.assertTrue(jobs.getAssignedCitizen().size() == level, block + ": workers " + jobs.getAssignedCitizen().size());
+                }
+            }
+        } finally {
+            IColonyManager.getInstance().deleteColonyByWorld(colony.getID(), false, helper.getLevel());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void machineClaims(GameTestHelper helper) {
+        java.util.Set<Integer> active = new java.util.HashSet<>(java.util.Set.of(1, 2));
+        var claims = new fun.dungeon.debauchery.arskingdom.building.MachineClaims(active::contains);
+        BlockPos a = new BlockPos(0, 0, 0), b = new BlockPos(6, 0, 0);
+        helper.assertTrue(claims.claim(a, 1), "a free machine can be claimed");
+        helper.assertTrue(!claims.claim(a, 2), "a coworker's machine can't");
+        helper.assertTrue(claims.claim(a, 1) && !claims.heldByOther(a, 1), "its own worker keeps it");
+        helper.assertTrue(claims.claim(b, 1) && !claims.heldByOther(a, 2), "a worker holds one machine at a time");
+        helper.assertTrue(claims.othersBusy(2) && !claims.othersBusy(1), "busy coworkers");
+        active.remove(1);
+        helper.assertTrue(!claims.heldByOther(b, 2) && claims.claim(b, 2), "a worker who left doesn't block its machine");
+        claims.release(2);
+        helper.assertTrue(!claims.heldByOther(b, 1), "released");
+        helper.succeed();
+    }
+
     private static IColony colony(GameTestHelper helper, String name) {
         var level = helper.getLevel();
         IColony colony = IColonyManager.getInstance().createColony(level, helper.absolutePos(new BlockPos(1, 1, 1)),
@@ -123,34 +161,34 @@ public final class HiringTests {
         return colony;
     }
 
-    /** A workshop with an Arcanist and its custom recipes loaded, as after a colony tick. */
-    private static IBuilding workshop(GameTestHelper helper, IColony colony, BlockPos rel) {
-        IBuilding workshop = hut(helper, colony, rel, AKBlocks.ARCANIST_WORKSHOP.get());
-        workshop.getFirstModuleOccurance(IAssignsJob.class).assignCitizen(adult(colony));
-        ArcanistCraftingModule crafting = workshop.getFirstModuleOccurance(ArcanistCraftingModule.class);
+    /** A hall with an Artificer and its custom recipes loaded, as after a colony tick. */
+    private static IBuilding hall(GameTestHelper helper, IColony colony, BlockPos rel) {
+        IBuilding hall = hut(helper, colony, rel, AKBlocks.ARTIFICER_HALL.get());
+        hall.getFirstModuleOccurance(IAssignsJob.class).assignCitizen(adult(colony));
+        ArtificerCraftingModule crafting = hall.getFirstModuleOccurance(ArtificerCraftingModule.class);
         crafting.checkForWorkerSpecificRecipes();
         helper.assertTrue(crafting.getFirstRecipe(new Tool(AKEquipmentTypes.SPELLBOOK.get(), 1, 1)::matches) != null,
-                "the workshop has no recipe matching a tier-1 spellbook request; recipes: " + crafting.getRecipes().size());
-        return workshop;
+                "the hall has no recipe matching a tier-1 spellbook request; recipes: " + crafting.getRecipes().size());
+        return hall;
     }
 
     private static String resolverOf(IColony colony, IToken<?> token) {
         return colony.getRequestManager().getResolverForRequest(token).getClass().getSimpleName();
     }
 
-    /** A Mage Tower's spellbook request (an equipment request, as the battlemage posts) goes to the Arcanist. */
+    /** A Mage Tower's spellbook request (an equipment request, as the battlemage posts) goes to the Artificer. */
     @GameTest(template = EMPTY, timeoutTicks = 200)
-    public static void spellbookRequestGoesToArcanist(GameTestHelper helper) {
+    public static void spellbookRequestGoesToArtificer(GameTestHelper helper) {
         IColony colony = colony(helper, "ak_request_test");
         try {
-            IBuilding workshop = workshop(helper, colony, new BlockPos(1, 1, 1));
+            IBuilding hall = hall(helper, colony, new BlockPos(1, 1, 1));
             IBuilding tower = hut(helper, colony, new BlockPos(5, 1, 1), AKBlocks.MAGE_TOWERS.get(MageSchool.RED).get());
             IToken<?> token = colony.getRequestManager().createAndAssignRequest(tower.getRequester(),
                     new Tool(AKEquipmentTypes.SPELLBOOK.get(), 1, 1));
             String resolver = resolverOf(colony, token);
-            ArsKingdom.LOGGER.info("Spellbook request (workshop first) resolved by {}", resolver);
-            helper.assertTrue(resolver.contains("Crafting"), "spellbook request went to " + resolver + ", not the Arcanist");
-            // The crafting resolver posts a "craft" child request, which the production resolver gives the Arcanist.
+            ArsKingdom.LOGGER.info("Spellbook request (hall first) resolved by {}", resolver);
+            helper.assertTrue(resolver.contains("Crafting"), "spellbook request went to " + resolver + ", not the Artificer");
+            // The crafting resolver posts a "craft" child request, which the production resolver gives the Artificer.
             var request = colony.getRequestManager().getRequestForToken(token);
             ArsKingdom.LOGGER.info("Spellbook request state {} children {}", request.getState(), request.getChildren().size());
             for (IToken<?> child : request.getChildren()) {
@@ -163,29 +201,29 @@ public final class HiringTests {
                             gc.getState(), resolverOf(colony, grand));
                 }
             }
-            JobArcanist job = (JobArcanist) workshop.getFirstModuleOccurance(IAssignsJob.class).getAssignedCitizen().get(0).getJob();
-            ArsKingdom.LOGGER.info("Arcanist tasks: queue {} assigned {}", job.getTaskQueue().size(), job.getAssignedTasks().size());
-            helper.assertTrue(!job.getTaskQueue().isEmpty() || !job.getAssignedTasks().isEmpty(), "the Arcanist got no crafting task");
+            JobArtificer job = (JobArtificer) hall.getFirstModuleOccurance(IAssignsJob.class).getAssignedCitizen().get(0).getJob();
+            ArsKingdom.LOGGER.info("Artificer tasks: queue {} assigned {}", job.getTaskQueue().size(), job.getAssignedTasks().size());
+            helper.assertTrue(!job.getTaskQueue().isEmpty() || !job.getAssignedTasks().isEmpty(), "the Artificer got no crafting task");
         } finally {
             IColonyManager.getInstance().deleteColonyByWorld(colony.getID(), false, helper.getLevel());
         }
         helper.succeed();
     }
 
-    /** A request posted before the workshop existed is picked up once the workshop is built and has its recipes. */
+    /** A request posted before the hall existed is picked up once the hall is built and has its recipes. */
     @GameTest(template = EMPTY, timeoutTicks = 200)
-    public static void earlierSpellbookRequestMovesToArcanist(GameTestHelper helper) {
+    public static void earlierSpellbookRequestMovesToArtificer(GameTestHelper helper) {
         IColony colony = colony(helper, "ak_request_test2");
         try {
             IBuilding tower = hut(helper, colony, new BlockPos(5, 1, 1), AKBlocks.MAGE_TOWERS.get(MageSchool.RED).get());
             IToken<?> token = colony.getRequestManager().createAndAssignRequest(tower.getRequester(),
                     new Tool(AKEquipmentTypes.SPELLBOOK.get(), 1, 1));
             String before = resolverOf(colony, token);
-            workshop(helper, colony, new BlockPos(1, 1, 1));
+            hall(helper, colony, new BlockPos(1, 1, 1));
             colony.getRequestManager().onColonyUpdate(r -> true);
             String after = resolverOf(colony, token);
             ArsKingdom.LOGGER.info("Spellbook request (request first) resolved by {} then {}", before, after);
-            helper.assertTrue(after.contains("Crafting"), "after the workshop was built the request is still with " + after);
+            helper.assertTrue(after.contains("Crafting"), "after the hall was built the request is still with " + after);
         } finally {
             IColonyManager.getInstance().deleteColonyByWorld(colony.getID(), false, helper.getLevel());
         }
@@ -193,11 +231,11 @@ public final class HiringTests {
     }
 
     /**
-     * A real Arcanist (spawned citizen) with the ingredients in its hut crafts a tower's spellbook request.
+     * A real Artificer (spawned citizen) with the ingredients in its hut crafts a tower's spellbook request.
      * Logs the AI state while it works, to see where it stops.
      */
     @GameTest(template = EMPTY, timeoutTicks = 2400)
-    public static void arcanistCraftsSpellbook(GameTestHelper helper) {
+    public static void artificerCraftsSpellbook(GameTestHelper helper) {
         var level = helper.getLevel();
         level.setDayTime(1000);
         for (int x = 0; x < 9; x++) {
@@ -206,32 +244,33 @@ public final class HiringTests {
             }
         }
         IColony colony = colony(helper, "ak_craft_test");
-        IBuilding workshop = workshop(helper, colony, new BlockPos(2, 1, 2));
-        workshop.setCorners(helper.absolutePos(new BlockPos(0, 0, 0)), helper.absolutePos(new BlockPos(4, 3, 4)));
-        helper.setBlock(new BlockPos(0, 1, 0), BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ars_nouveau", "source_jar")));
-        ((com.hollingsworth.arsnouveau.common.block.tile.SourceJarTile) helper.getBlockEntity(new BlockPos(0, 1, 0))).setSource(10000);
+        IBuilding hall = hall(helper, colony, new BlockPos(2, 1, 2));
+        hall.setCorners(helper.absolutePos(new BlockPos(0, 0, 0)), helper.absolutePos(new BlockPos(4, 3, 4)));
+        // The Artificer pays from the colony's Heart of the Kingdom (M3a): give the colony a Heart and 10,000 source.
+        fun.dungeon.debauchery.arskingdom.source.ColonySourceStore.setHeart(colony, helper.absolutePos(new BlockPos(0, 1, 0)));
+        fun.dungeon.debauchery.arskingdom.source.ColonySourceStore.set(colony, 10000);
         IBuilding tower = hut(helper, colony, new BlockPos(6, 1, 6), AKBlocks.MAGE_TOWERS.get(MageSchool.RED).get());
-        var hutInv = workshop.getTileEntity().getItemHandlerCap((net.minecraft.core.Direction) null);
+        var hutInv = hall.getTileEntity().getItemHandlerCap((net.minecraft.core.Direction) null);
         for (String id : new String[]{"book", "iron_shovel", "iron_pickaxe", "iron_axe", "iron_sword"}) {
             net.neoforged.neoforge.items.ItemHandlerHelper.insertItem(hutInv,
                     new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
                             net.minecraft.resources.ResourceLocation.withDefaultNamespace(id))), false);
         }
-        var tile = workshop.getTileEntity();
+        var tile = hall.getTileEntity();
         java.util.function.Predicate<net.minecraft.world.item.ItemStack> isBook = st -> st.is(net.minecraft.world.item.Items.BOOK);
         ArsKingdom.LOGGER.info("hut tile {} hasItemStack(book)={} chestWithBook={} containers={} inProvider={}",
                 tile.getClass().getSimpleName(), tile.hasItemStack(isBook), tile.getPositionOfChestWithItemStack(isBook),
-                workshop.getContainers(), com.minecolonies.api.util.InventoryUtils.hasItemInProvider(workshop, isBook));
-        ICitizenData arcanist = workshop.getFirstModuleOccurance(IAssignsJob.class).getAssignedCitizen().get(0);
-        colony.getCitizenManager().spawnOrCreateCitizen(arcanist, level, helper.absolutePos(new BlockPos(4, 1, 4)));
+                hall.getContainers(), com.minecolonies.api.util.InventoryUtils.hasItemInProvider(hall, isBook));
+        ICitizenData artificer = hall.getFirstModuleOccurance(IAssignsJob.class).getAssignedCitizen().get(0);
+        colony.getCitizenManager().spawnOrCreateCitizen(artificer, level, helper.absolutePos(new BlockPos(4, 1, 4)));
         IToken<?> token = colony.getRequestManager().createAndAssignRequest(tower.getRequester(),
                 new Tool(AKEquipmentTypes.SPELLBOOK.get(), 1, 1));
-        JobArcanist job = (JobArcanist) arcanist.getJob();
+        JobArtificer job = (JobArtificer) artificer.getJob();
         int[] last = {-1};
         helper.onEachTick(() -> {
             long t = helper.getTick();
             if (t % 40 == 0) {
-                var entity = arcanist.getEntity().orElse(null);
+                var entity = artificer.getEntity().orElse(null);
                 try {
                     var f = com.minecolonies.core.entity.ai.workers.AbstractEntityAIBasic.class.getDeclaredField("needsCurrently");
                     f.setAccessible(true);
@@ -252,18 +291,18 @@ public final class HiringTests {
                     ArsKingdom.LOGGER.info("  needs ? {}", e.toString());
                 }
                 ArsKingdom.LOGGER.info("t={} state={} status={} queue={} assigned={} progress={} inv={} pos={}", t,
-                        job.getWorkerAI() == null ? null : job.getWorkerAI().getState(), arcanist.getStatus(),
+                        job.getWorkerAI() == null ? null : job.getWorkerAI().getState(), artificer.getStatus(),
                         job.getTaskQueue().size(), job.getAssignedTasks().size(), job.getProgress(),
                         entity == null ? "no entity" : describe(entity.getInventoryCitizen()), entity == null ? null : entity.blockPosition());
             }
         });
         helper.succeedWhen(() -> {
-            var jar = (com.hollingsworth.arsnouveau.common.block.tile.SourceJarTile) helper.getBlockEntity(new BlockPos(0, 1, 0));
-            helper.assertTrue(jar.getSource() == 10000 - 500, "the novice book's 500 source not paid yet: " + jar.getSource());
-            // The book is crafted into the workshop; a courier (none in this test colony) would carry it to the tower.
-            helper.assertTrue(com.minecolonies.api.util.InventoryUtils.hasItemInProvider(workshop,
+            int left = fun.dungeon.debauchery.arskingdom.source.ColonySourceStore.amount(colony);
+            helper.assertTrue(left == 10000 - 500, "the novice book's 500 source not paid from the Heart yet: " + left);
+            // The book is crafted into the hall; a courier (none in this test colony) would carry it to the tower.
+            helper.assertTrue(com.minecolonies.api.util.InventoryUtils.hasItemInProvider(hall,
                     st -> st.is(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ars_nouveau", "novice_spell_book")))),
-                    "no novice spell book in the workshop yet");
+                    "no novice spell book in the hall yet");
             IColonyManager.getInstance().deleteColonyByWorld(colony.getID(), false, level);
         });
     }

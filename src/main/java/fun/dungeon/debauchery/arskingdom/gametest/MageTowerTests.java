@@ -89,7 +89,7 @@ public final class MageTowerTests {
             helper.assertTrue(modules.contains(AKBuildings.BATTLEMAGE_WORK.get(school)), id + ": battlemage work module");
             helper.assertTrue(modules.contains(BuildingModules.GUARD_SETTINGS) && modules.contains(BuildingModules.GUARD_ENTITY_LIST)
                     && modules.contains(BuildingModules.BED), id + ": guard settings, hostiles list and beds");
-            helper.assertTrue(!modules.contains(BuildingModules.GUARD_TOOL), id + ": no vanilla guard tool module");
+            helper.assertTrue(modules.contains(BuildingModules.GUARD_TOOL), id + ": the guard scepter's tab");
 
             GuardType guard = access.registryOrThrow(CommonMinecoloniesAPIImpl.GUARD_TYPES).get(ArsKingdom.id(school.guardTypeId()));
             helper.assertTrue(guard != null, school.guardTypeId() + " guard type missing");

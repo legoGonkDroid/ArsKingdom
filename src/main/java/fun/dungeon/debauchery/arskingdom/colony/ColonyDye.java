@@ -20,7 +20,7 @@ public final class ColonyDye {
     public static final String UNSET = "none";
 
     /**
-     * Default team color → dye table (see PLAN.md, M1). RED→PINK keeps RED and DARK_RED apart.
+     * Default team color → dye table (see CLAUDE.md, colony dye). RED→PINK keeps RED and DARK_RED apart.
      * DARK_PURPLE means "undyed": Ars blocks keep their native purple look, so every other team color,
      * WHITE included, gets a real dye.
      */

@@ -7,7 +7,6 @@ import com.minecolonies.core.colony.jobs.views.DefaultJobView;
 import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageSchools;
 import fun.dungeon.debauchery.arskingdom.battlemage.MageSchool;
-import fun.dungeon.debauchery.arskingdom.job.JobArcanist;
 import fun.dungeon.debauchery.arskingdom.job.JobImbuer;
 import fun.dungeon.debauchery.arskingdom.job.JobArtificer;
 import fun.dungeon.debauchery.arskingdom.job.JobSourceKeeper;
@@ -27,13 +26,6 @@ public final class AKJobs {
             .setJobProducer(JobSourceKeeper::new)
             .setJobViewProducer(() -> DefaultJobView::new)
             .setRegistryName(ArsKingdom.id("sourcekeeper"))
-            .createJobEntry());
-
-    /** The Arcanist (Arcanist Workshop): a custom-recipe crafter, so its recipes are keyed {@code arcanist_custom}. */
-    public static final DeferredHolder<JobEntry, JobEntry> ARCANIST = JOBS.register("arcanist", () -> new JobEntry.Builder()
-            .setJobProducer(JobArcanist::new)
-            .setJobViewProducer(() -> CrafterJobView::new)
-            .setRegistryName(ArsKingdom.id("arcanist"))
             .createJobEntry());
 
     /** The Imbuer (Imbuement Hall): a custom-recipe crafter, keyed {@code imbuer_custom}, running real chambers. */

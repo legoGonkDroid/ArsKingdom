@@ -4,25 +4,26 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.core.colony.buildings.AbstractBuilding;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Tuple;
-import net.minecraft.server.level.ServerLevel;
-import com.minecolonies.api.colony.buildings.IBuilding;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
- * Source Sanctum: the colony's source keeper (Chunk 6) and its Ars Kingdom rules tab
- * ({@link fun.dungeon.debauchery.arskingdom.building.modules.RulesSettingsModule}).
+ * Source Sanctum: home of the colony's Heart of the Kingdom and its source keeper (M3a), and the Ars Kingdom rules tab
+ * ({@link fun.dungeon.debauchery.arskingdom.building.modules.RulesSettingsModule}). Its level (1-5) sets the Heart's
+ * capacity and the keeper's generation multiplier.
  */
 public class BuildingSourceSanctum extends AbstractBuilding {
     /** Blueprint base name: {@code sourcesanctum1.blueprint}, ... */
     public static final String SCHEMATIC = "sourcesanctum";
+    /** The Sanctum's design goes to level 5 (M3a); the capacity and generation tables are indexed by it. */
+    public static final int MAX_LEVEL = 5;
+    /** Levels with a blueprint; upgrades stop here. */
+    public static final int BLUEPRINT_LEVELS = 5;
 
-    /** Fuel the keeper keeps in hand rather than dumping back into storage. */
+    /** Fuel and food the keeper keeps in hand rather than dumping back into storage. */
     private static final int KEEP_FUEL = 64;
 
     public BuildingSourceSanctum(IColony colony, BlockPos pos) {
         super(colony, pos);
-        keepX.put(SourceKeeping::isFuel, new Tuple<>(KEEP_FUEL, false));
+        keepX.put(SourceKeeping::isBurnable, new Tuple<>(KEEP_FUEL, false));
     }
 
     @Override
@@ -30,34 +31,8 @@ public class BuildingSourceSanctum extends AbstractBuilding {
         return SCHEMATIC;
     }
 
-    /** Raised once the level 2 and 3 blueprints exist. */
     @Override
     public int getMaxBuildingLevel() {
-        return 1;
-    }
-
-    /**
-     * The areas whose jars the keeper fills, in priority order: every built Imbuement Hall and Artificer's Hall in the
-     * colony first (their machines take source from the jars nearby, so an empty hall jar stalls crafting), then the Sanctum
-     * itself (storage: 22 jars of 10,000 that would otherwise keep the keeper busy for days).
-     */
-    public List<Tuple<BlockPos, BlockPos>> servedAreas() {
-        List<Tuple<BlockPos, BlockPos>> areas = new ArrayList<>();
-        for (IBuilding other : getColony().getServerBuildingManager().getBuildings().values()) {
-            if ((other instanceof BuildingImbuementHall || other instanceof BuildingArtificerHall) && other.getBuildingLevel() > 0) {
-                areas.add(other.getCorners());
-            }
-        }
-        areas.add(getCorners());
-        return areas;
-    }
-
-    /** Whether any source jar stands inside the building's bounds (full or not). */
-    public boolean hasAnyJar() {
-        if (!(getColony().getWorld() instanceof ServerLevel level)) {
-            return false;
-        }
-        Tuple<BlockPos, BlockPos> corners = getCorners();
-        return !SourceKeeping.jars(level, corners.getA(), corners.getB(), false).isEmpty();
+        return Math.min(MAX_LEVEL, BLUEPRINT_LEVELS);
     }
 }

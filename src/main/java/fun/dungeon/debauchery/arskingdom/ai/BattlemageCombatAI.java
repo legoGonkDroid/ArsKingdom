@@ -1,5 +1,8 @@
 package fun.dungeon.debauchery.arskingdom.ai;
 
+import com.minecolonies.api.util.constant.StatisticsConstants;
+import com.minecolonies.core.colony.buildings.modules.BuildingModules;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import com.hollingsworth.arsnouveau.api.spell.Spell;
 import com.hollingsworth.arsnouveau.api.spell.SpellContext;
 import com.hollingsworth.arsnouveau.api.spell.SpellResolver;
@@ -346,6 +349,14 @@ public class BattlemageCombatAI extends AttackMoveAI<EntityCitizen> {
     protected void onTargetDied(LivingEntity entity) {
         parentAI.incrementActionsDone();
         user.getCitizenExperienceHandler().addExperience(15.0);
+        // The colony's and the tower's kill statistics, as for knights and archers.
+        var colony = user.getCitizenColonyHandler().getColonyOrRegister();
+        if (colony != null) {
+            colony.getStatisticsManager().increment(StatisticsConstants.MOBS_KILLED, colony.getDay());
+        }
+        if (entity.getType().getDescription().getContents() instanceof TranslatableContents name) {
+            guardBuilding().getModule(BuildingModules.STATS_MODULE).increment(StatisticsConstants.MOB_KILLED + ";" + name.getKey());
+        }
         user.decreaseSaturationForContinuousAction();
     }
 }

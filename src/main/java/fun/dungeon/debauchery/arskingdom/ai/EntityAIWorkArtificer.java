@@ -13,9 +13,12 @@ import com.minecolonies.core.entity.ai.workers.crafting.AbstractEntityAICrafting
 import fun.dungeon.debauchery.arskingdom.apparatus.ApparatusMachine;
 import fun.dungeon.debauchery.arskingdom.apparatus.ApparatusRecipeImporter;
 import fun.dungeon.debauchery.arskingdom.apparatus.ApparatusMachine.LoadResult;
-import fun.dungeon.debauchery.arskingdom.arcanist.ArcanistStatus;
+import fun.dungeon.debauchery.arskingdom.source.SourceStatus;
 import fun.dungeon.debauchery.arskingdom.building.BuildingArtificerHall;
 import fun.dungeon.debauchery.arskingdom.job.JobArtificer;
+import fun.dungeon.debauchery.arskingdom.source.CraftingSourceCosts;
+import fun.dungeon.debauchery.arskingdom.source.SourceDraw;
+import fun.dungeon.debauchery.arskingdom.source.StagingJars;
 import fun.dungeon.debauchery.arskingdom.job.JobArtificer.Blocked;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,7 +54,7 @@ public class EntityAIWorkArtificer extends AbstractEntityAICrafting<JobArtificer
     public static final String SOURCE_KEY = "com.ars_kingdom.interaction.artificer.source";
 
     private enum ArtificerState implements IAIState {
-        ARTIFICE_LOAD, ARTIFICE_WAIT, ARTIFICE_COLLECT, ARTIFICE_RECOVER;
+        ARTIFICE_STAGE, ARTIFICE_LOAD, ARTIFICE_WAIT, ARTIFICE_COLLECT, ARTIFICE_RECOVER;
 
         @Override
         public boolean isOkayToEat() {
@@ -63,15 +66,35 @@ public class EntityAIWorkArtificer extends AbstractEntityAICrafting<JobArtificer
 
     /** The apparatus the current craft runs on. */
     private BlockPos apparatus;
+    /** Whether the hand craft in progress is paid for. */
+    private boolean paid;
+    /** Tries spent waiting for a coworker to put shared ingredients back. */
+    private int coworkerWaits;
 
     @SuppressWarnings("unchecked")
     public EntityAIWorkArtificer(JobArtificer job) {
         super(job);
         super.registerTargets(
+                new AITarget<IAIState>(ArtificerState.ARTIFICE_STAGE, this::stageSource, 20),
                 new AITarget<IAIState>(ArtificerState.ARTIFICE_LOAD, this::loadApparatus, 10),
                 new AITarget<IAIState>(ArtificerState.ARTIFICE_WAIT, this::waitForApparatus, 20),
                 new AITarget<IAIState>(ArtificerState.ARTIFICE_COLLECT, this::collectFromApparatus, 10),
                 new AITarget<IAIState>(ArtificerState.ARTIFICE_RECOVER, this::recoverLeftovers, 10));
+    }
+
+    /** Takes a machine (claiming it, so coworkers leave it alone), or lets go of the current one with null. */
+    private void use(BlockPos pos) {
+        apparatus = pos;
+        int id = worker.getCitizenData().getId();
+        if (pos == null) {
+            building.claims().release(id);
+        } else {
+            building.claims().claim(pos, id);
+        }
+    }
+
+    private boolean claimedByCoworker(BlockPos pos) {
+        return building.claims().heldByOther(pos, worker.getCitizenData().getId());
     }
 
     @Override
@@ -86,12 +109,10 @@ public class EntityAIWorkArtificer extends AbstractEntityAICrafting<JobArtificer
     // ---- leftovers from interrupted crafts ---------------------------------------------------------------------
 
     private BlockPos leftoverApparatus() {
-        if (apparatus != null) {
-            return null;
-        }
+        use(null);                                   // only called between crafts
         ServerLevel level = (ServerLevel) world;
         for (BlockPos pos : building.apparatuses()) {
-            if (ApparatusMachine.hasLeftovers(level, pos)) {
+            if (!claimedByCoworker(pos) && ApparatusMachine.hasLeftovers(level, pos)) {
                 return pos;
             }
         }
@@ -104,7 +125,7 @@ public class EntityAIWorkArtificer extends AbstractEntityAICrafting<JobArtificer
         if (next == GET_RECIPE || next == QUERY_ITEMS) {
             BlockPos leftovers = leftoverApparatus();
             if (leftovers != null) {
-                apparatus = leftovers;
+                use(leftovers);
                 return ArtificerState.ARTIFICE_RECOVER;
             }
         }
@@ -115,9 +136,16 @@ public class EntityAIWorkArtificer extends AbstractEntityAICrafting<JobArtificer
     protected IAIState getRecipe() {
         BlockPos leftovers = leftoverApparatus();
         if (leftovers != null) {
-            apparatus = leftovers;
+            use(leftovers);
             return ArtificerState.ARTIFICE_RECOVER;
         }
+        if (coworkerWaits < HallCoworkers.MAX_WAITS && HallCoworkers.coworkerHasIngredients(building, building.claims(),
+                worker.getCitizenData(), job.getCurrentTask())) {
+            coworkerWaits++;
+            setDelay(RETRY_DELAY);
+            return GET_RECIPE;
+        }
+        coworkerWaits = 0;
         return super.getRecipe();
     }
 
@@ -129,12 +157,42 @@ public class EntityAIWorkArtificer extends AbstractEntityAICrafting<JobArtificer
             return getState();
         }
         boolean all = ApparatusMachine.clear((ServerLevel) world, apparatus, worker.getInventoryCitizen());
-        apparatus = null;
+        use(null);
         job.setProgress(0);
         return all ? GET_RECIPE : INVENTORY_FULL;
     }
 
     // ---- the craft -----------------------------------------------------------------------------------------------
+
+    /**
+     * Recipes without the apparatus (spellbooks) are crafted by hand, but cost source ({@link CraftingSourceCosts}): it is
+     * paid from the Heart through the queue before the first hit, waiting while the queue says so.
+     */
+    @Override
+    protected IAIState craft() {
+        if (currentRecipeStorage == null || isApparatus(currentRecipeStorage)) {
+            return super.craft();
+        }
+        if (job.getProgress() == 0 && !paid) {
+            int cost = CraftingSourceCosts.cost(currentRecipeStorage.getPrimaryOutput());
+            if (cost > 0) {
+                SourceDraw.Result draw = SourceDraw.tryDraw(building.getColony(), worker.getCitizenData().getId(), cost);
+                SourceDraw.show(worker.getCitizenData(), draw);
+                if (!draw.granted()) {
+                    setDelay(RETRY_DELAY);
+                    return getState();
+                }
+            }
+            paid = true;
+            worker.getCitizenData().setVisibleStatus(VisibleCitizenStatus.WORKING);
+        }
+        int before = job.getProgress();
+        IAIState next = super.craft();
+        if (before > 0 && job.getProgress() == 0) {
+            paid = false;                            // that craft finished; the next one pays again
+        }
+        return next;
+    }
 
     /** The crafter flow has the items in hand: run the craft on an apparatus instead of making the output directly. */
     @Override
@@ -156,10 +214,10 @@ public class EntityAIWorkArtificer extends AbstractEntityAICrafting<JobArtificer
                 continue;
             }
             anyBigEnough = true;
-            if (ApparatusMachine.isFree(level, pos)) {
-                apparatus = pos;
+            if (!claimedByCoworker(pos) && ApparatusMachine.isFree(level, pos)) {
+                use(pos);
                 job.setBlocked(Blocked.NONE);
-                return ArtificerState.ARTIFICE_LOAD;
+                return ArtificerState.ARTIFICE_STAGE;
             }
         }
         if (!anyBigEnough) {
@@ -176,6 +234,35 @@ public class EntityAIWorkArtificer extends AbstractEntityAICrafting<JobArtificer
         setDelay(RETRY_DELAY);
         job.setProgress(0);
         return START_WORKING;
+    }
+
+    /**
+     * Stages the recipe's source (M3a): draws what the jars within 10 blocks of the apparatus don't already hold from the
+     * colony's Heart, through the queue, into those jars. The apparatus then takes it all at once when the reagent goes in.
+     */
+    private IAIState stageSource() {
+        if (!isApparatus(currentRecipeStorage) || apparatus == null) {
+            return START_WORKING;
+        }
+        // Walk there first: the hall's apparatuses share their jars, so stage right before loading.
+        if (!walkToWorkPos(apparatus)) {
+            return getState();
+        }
+        ServerLevel level = (ServerLevel) world;
+        ApparatusRecipeImporter.Parts parts = parts();
+        int cost = parts == null ? 0 : parts.sourceCost();
+        int needed = Math.min(StagingJars.needed(level, apparatus, StagingJars.APPARATUS_RANGE, cost),
+                StagingJars.room(level, apparatus, StagingJars.APPARATUS_RANGE));
+        if (needed > 0) {
+            SourceDraw.Result draw = SourceDraw.tryDraw(building.getColony(), worker.getCitizenData().getId(), needed);
+            SourceDraw.show(worker.getCitizenData(), draw);
+            if (!draw.granted()) {
+                setDelay(RETRY_DELAY);
+                return getState();
+            }
+            StagingJars.deposit(building.getColony(), level, apparatus, StagingJars.APPARATUS_RANGE, needed);
+        }
+        return ArtificerState.ARTIFICE_LOAD;
     }
 
     private IAIState loadApparatus() {
@@ -195,28 +282,28 @@ public class EntityAIWorkArtificer extends AbstractEntityAICrafting<JobArtificer
             case NEEDS_SOURCE -> {
                 // Items stay on the pedestals; wait here and try again.
                 job.setBlocked(Blocked.SOURCE);
-                worker.getCitizenData().setVisibleStatus(ArcanistStatus.NEEDS_SOURCE);
+                worker.getCitizenData().setVisibleStatus(SourceStatus.NEEDS_SOURCE);
                 worker.getCitizenData().triggerInteraction(new StandardInteraction(Component.translatable(SOURCE_KEY), ChatPriority.BLOCKING));
                 setDelay(RETRY_DELAY);
-                return getState();
+                return ArtificerState.ARTIFICE_STAGE;   // a coworker may have used the source staged here
             }
             case BUSY -> {
-                apparatus = null;
+                use(null);
                 job.setProgress(0);
                 return GET_RECIPE;
             }
             case NO_APPARATUS -> {
-                apparatus = null;
+                use(null);
                 return START_WORKING;
             }
             case TOO_FEW_PEDESTALS -> {
-                apparatus = null;
+                use(null);
                 return blocked(Blocked.PEDESTALS, PEDESTALS_KEY);
             }
             default -> {
                 // Missing items, full inventory, or no matching recipe: drop this attempt, keep the order. Anything left on
                 // the pedestals is collected as leftovers before the next attempt.
-                apparatus = null;
+                use(null);
                 job.setProgress(0);
                 setDelay(RETRY_DELAY);
                 return START_WORKING;
@@ -230,14 +317,14 @@ public class EntityAIWorkArtificer extends AbstractEntityAICrafting<JobArtificer
         }
         ServerLevel level = (ServerLevel) world;
         if (ApparatusMachine.apparatus(level, apparatus) == null) {
-            apparatus = null;                        // the apparatus was broken
+            use(null);                        // the apparatus was broken
             return START_WORKING;
         }
         if (ApparatusMachine.isDone(level, apparatus, currentRecipeStorage.getPrimaryOutput())) {
             return ArtificerState.ARTIFICE_COLLECT;
         }
         if (!ApparatusMachine.isCrafting(level, apparatus)) {
-            apparatus = null;                        // the craft stopped (a pedestal item was taken): start over
+            use(null);                        // the craft stopped (a pedestal item was taken): start over
             job.setProgress(0);
             return START_WORKING;
         }
@@ -253,7 +340,7 @@ public class EntityAIWorkArtificer extends AbstractEntityAICrafting<JobArtificer
         }
         ItemStack output = ApparatusMachine.collect((ServerLevel) world, apparatus, currentRecipeStorage.getPrimaryOutput(),
                 worker.getInventoryCitizen());
-        apparatus = null;
+        use(null);
         if (output.isEmpty()) {
             job.setProgress(0);
             return START_WORKING;
@@ -318,6 +405,7 @@ public class EntityAIWorkArtificer extends AbstractEntityAICrafting<JobArtificer
     @Override
     public void resetValues() {
         super.resetValues();
-        apparatus = null;
+        paid = false;
+        use(null);
     }
 }

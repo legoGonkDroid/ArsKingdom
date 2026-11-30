@@ -15,6 +15,10 @@ import net.minecraft.util.Tuple;
 public class BuildingArtificerHall extends AbstractBuilding {
     /** Blueprint base name: {@code artificerhall1.blueprint}. */
     public static final String SCHEMATIC = "artificerhall";
+    /** Level N has N machines, and N workers (one per machine). */
+    public static final int BLUEPRINT_LEVELS = 3;
+
+    private final MachineClaims claims = MachineClaims.of(this);
 
     public BuildingArtificerHall(IColony colony, BlockPos pos) {
         super(colony, pos);
@@ -25,10 +29,9 @@ public class BuildingArtificerHall extends AbstractBuilding {
         return SCHEMATIC;
     }
 
-    /** Raised once the level 2 and 3 blueprints exist. */
     @Override
     public int getMaxBuildingLevel() {
-        return 1;
+        return BLUEPRINT_LEVELS;
     }
 
     /** Enchanting Apparatuses inside the hall, nearest the hut first. */
@@ -38,5 +41,10 @@ public class BuildingArtificerHall extends AbstractBuilding {
         }
         Tuple<BlockPos, BlockPos> corners = getCorners();
         return ApparatusMachine.apparatuses(level, corners.getA(), corners.getB(), getPosition());
+    }
+
+    /** Which worker is using which machine. */
+    public MachineClaims claims() {
+        return claims;
     }
 }

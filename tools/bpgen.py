@@ -20,7 +20,9 @@ STONE_BRICKS = st("minecraft:stone_bricks")
 SOURCE_BRICKS = st("ars_nouveau:sourcestone_large_bricks")
 SMOOTH_SOURCE = st("ars_nouveau:smooth_sourcestone")
 SOURCE_MOSAIC = st("ars_nouveau:sourcestone_mosaic")
+SMOOTH_TILES = st("ars_nouveau:smooth_sourcestone_large_bricks")
 PLANKS = st("ars_nouveau:archwood_planks")
+GLASS = st("minecraft:glass")
 BOOKSHELF = st("minecraft:bookshelf")
 MAGELIGHT = st("ars_nouveau:magelight_torch", facing="north", floor=True, roof=False, level=15)
 JAR = st("ars_nouveau:source_jar", fill=0)
@@ -62,6 +64,10 @@ def sconce(facing):
 
 def rack(facing):
     return st("minecolonies:blockminecoloniesrack", facing=facing, variant="blockrackempty")
+
+
+def carpet(color):
+    return st(f"minecraft:{color}_carpet")
 
 
 def ladder(facing):

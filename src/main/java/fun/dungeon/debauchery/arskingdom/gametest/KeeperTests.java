@@ -28,40 +28,25 @@ public final class KeeperTests {
     private KeeperTests() {
     }
 
+    /** Fuel and food values (M3a): fuel at burnTime/12, food at the Mycelial value, sourceberry foods x3, then the multipliers. */
     @GameTest(template = EMPTY)
-    public static void fuelRules(GameTestHelper helper) {
+    public static void fuelAndFoodRules(GameTestHelper helper) {
         helper.assertTrue(SourceKeeping.isFuel(new ItemStack(Items.COAL)), "coal is fuel");
-        helper.assertTrue(SourceKeeping.isFuel(new ItemStack(Items.OAK_LOG)), "logs are fuel");
         helper.assertTrue(!SourceKeeping.isFuel(new ItemStack(Items.LAVA_BUCKET)), "lava buckets leave a bucket behind: not fuel");
-        helper.assertTrue(!SourceKeeping.isFuel(new ItemStack(Items.DIRT)), "dirt is not fuel");
+        helper.assertTrue(SourceKeeping.isBurnable(new ItemStack(Items.BREAD)), "bread can be burned");
+        helper.assertTrue(!SourceKeeping.isBurnable(new ItemStack(Items.DIRT)), "dirt can't");
 
         ItemStack coal = new ItemStack(Items.COAL);
-        // As Ars's Volcanic Sourcelink: burn time / 12 (coal 1600 -> 133).
-        helper.assertTrue(SourceKeeping.sourceFor(coal, 1, 0) == 133, "coal, level 1, Mana 0: " + SourceKeeping.sourceFor(coal, 1, 0));
-        helper.assertTrue(SourceKeeping.sourceFor(coal, 1, 50) == 267, "Mana 50 doubles it: " + SourceKeeping.sourceFor(coal, 1, 50));
-        helper.assertTrue(SourceKeeping.sourceFor(coal, 2, 0) == 267, "level 2 doubles it: " + SourceKeeping.sourceFor(coal, 2, 0));
-        helper.assertTrue(SourceKeeping.sourceFor(new ItemStack(Items.DIRT), 3, 99) == 0, "non-fuel makes nothing");
-        helper.succeed();
-    }
-
-    /** Only jars inside the box with room are returned, emptiest first. */
-    @GameTest(template = EMPTY)
-    public static void jarsWithRoom(GameTestHelper helper) {
-        var jarBlock = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("ars_nouveau", "source_jar"));
-        BlockPos full = new BlockPos(1, 1, 1), half = new BlockPos(3, 1, 1), empty = new BlockPos(5, 1, 1), outside = new BlockPos(7, 1, 1);
-        for (BlockPos p : List.of(full, half, empty, outside)) {
-            helper.setBlock(p, jarBlock);
-        }
-        SourceJarTile fullJar = helper.getBlockEntity(full);
-        fullJar.setSource(fullJar.getMaxSource());
-        SourceJarTile halfJar = helper.getBlockEntity(half);
-        halfJar.setSource(halfJar.getMaxSource() / 2);
-
-        List<SourceJarTile> jars = SourceKeeping.jarsWithRoom(helper.getLevel(), helper.absolutePos(new BlockPos(0, 0, 0)),
-                helper.absolutePos(new BlockPos(6, 2, 2)));
-        helper.assertTrue(jars.size() == 2, "expected the half and empty jars, got " + jars.size());
-        helper.assertTrue(jars.get(0).getBlockPos().equals(helper.absolutePos(empty)), "emptiest jar first");
-        helper.assertTrue(jars.get(1).getBlockPos().equals(helper.absolutePos(half)), "then the half-full jar");
+        helper.assertTrue(SourceKeeping.sourceFor(coal, 1, 0, 0) == 133, "coal, level 1: " + SourceKeeping.sourceFor(coal, 1, 0, 0));
+        helper.assertTrue(SourceKeeping.sourceFor(coal, 1, 50, 0) == 267, "Mana 50 doubles it");
+        helper.assertTrue(SourceKeeping.sourceFor(coal, 2, 0, 0) == 200, "level 2 is x1.5: " + SourceKeeping.sourceFor(coal, 2, 0, 0));
+        helper.assertTrue(SourceKeeping.sourceFor(coal, 1, 0, 1.0) == 267, "Sanctum Efficiency III doubles it");
+        int bread = SourceKeeping.sourceFor(new ItemStack(Items.BREAD), 1, 0, 0);
+        helper.assertTrue(bread == 11 * 5 + 60 * 6, "bread at the Mycelial value (11 x 5 + 60 x 6.0): " + bread);
+        ItemStack pie = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("ars_nouveau", "source_berry_pie")));
+        helper.assertTrue(pie.is(SourceKeeping.SOURCEBERRY_FOODS), "source berry pie is a sourceberry food");
+        helper.assertTrue(SourceKeeping.sourceFor(pie, 1, 0, 0) > 2 * bread, "a source berry pie beats bread (x3): " + SourceKeeping.sourceFor(pie, 1, 0, 0));
+        helper.assertTrue(SourceKeeping.sourceFor(new ItemStack(Items.DIRT), 3, 99, 1) == 0, "dirt makes nothing");
         helper.succeed();
     }
 

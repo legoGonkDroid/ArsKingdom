@@ -24,10 +24,16 @@ public final class AKBlockEntities {
                     .of(AKTileEntityColonyBuilding::new, hutBlocks())
                     .build(null));
 
+    /** The Heart of the Kingdom's block entity (M3a). */
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<fun.dungeon.debauchery.arskingdom.heart.HeartTile>> HEART =
+            BLOCK_ENTITIES.register("heart_of_the_kingdom", () -> BlockEntityType.Builder
+                    .of(fun.dungeon.debauchery.arskingdom.heart.HeartTile::new, AKBlocks.HEART.get())
+                    .build(null));
+
     private static Block[] hutBlocks() {
         List<Block> blocks = new ArrayList<>();
         blocks.add(AKBlocks.SOURCE_SANCTUM.get());
-        blocks.add(AKBlocks.ARCANIST_WORKSHOP.get());
         blocks.add(AKBlocks.IMBUEMENT_HALL.get());
         blocks.add(AKBlocks.ARTIFICER_HALL.get());
         AKBlocks.MAGE_TOWERS.values().forEach(block -> blocks.add(block.get()));
@@ -42,6 +48,9 @@ public final class AKBlockEntities {
     public static void registerCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, BUILDING.get(),
                 (be, side) -> be.getItemHandlerCap((Direction) side));
+        // Ars finds source through this capability: without it relays, sourcelinks and machines wouldn't see the Heart.
+        event.registerBlockEntity(com.hollingsworth.arsnouveau.setup.registry.CapabilityRegistry.SOURCE_CAPABILITY, HEART.get(),
+                (heart, side) -> heart.getSourceStorage());
     }
 
     private AKBlockEntities() {

@@ -11,8 +11,8 @@ import fun.dungeon.debauchery.arskingdom.registry.AKBuildings;
 import fun.dungeon.debauchery.arskingdom.registry.AKEquipmentTypes;
 import fun.dungeon.debauchery.arskingdom.registry.AKGuardTypes;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageStatus;
-import fun.dungeon.debauchery.arskingdom.arcanist.ArcanistStatus;
-import fun.dungeon.debauchery.arskingdom.arcanist.ArcanistSourceCosts;
+import fun.dungeon.debauchery.arskingdom.source.SourceStatus;
+import fun.dungeon.debauchery.arskingdom.source.CraftingSourceCosts;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageSpellGuard;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageUpkeep;
 import fun.dungeon.debauchery.arskingdom.battlemage.SchoolSpells;
@@ -45,7 +45,7 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 
-/** Ars Kingdom: ties Ars Nouveau into MineColonies. See PLAN.md for the milestones. */
+/** Ars Kingdom: ties Ars Nouveau into MineColonies. See CLAUDE.md for the design. */
 @Mod(ArsKingdom.MODID)
 public final class ArsKingdom {
     public static final String MODID = "ars_kingdom";
@@ -62,12 +62,15 @@ public final class ArsKingdom {
         AKEquipmentTypes.EQUIPMENT_TYPES.register(modBus);
         AKGuardTypes.GUARD_TYPES.register(modBus);
         BattlemageStatus.init();
-        ArcanistStatus.init();
+        SourceStatus.init();
         BuildingColors.init();
         modBus.addListener(ArsKingdom::onConfig);
         modBus.addListener(ArsKingdom::onConfigReload);
         modBus.addListener(ArsKingdom::onCommonSetup);
         modBus.addListener(AKBlockEntities::registerCapabilities);
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+            modBus.addListener(fun.dungeon.debauchery.arskingdom.client.HeartRendering::registerRenderers);
+        }
 
         NeoForge.EVENT_BUS.register(ColonyLookup.class);
         NeoForge.EVENT_BUS.register(ColonyRules.class);
@@ -79,15 +82,36 @@ public final class ArsKingdom {
         NeoForge.EVENT_BUS.register(BattlemageUpkeep.class);
         NeoForge.EVENT_BUS.register(SchoolSpells.class);
         NeoForge.EVENT_BUS.register(BattlemageSpellGuard.class);
-        NeoForge.EVENT_BUS.register(ArcanistSourceCosts.class);
+        NeoForge.EVENT_BUS.register(CraftingSourceCosts.class);
         NeoForge.EVENT_BUS.register(ImbuementRecipeImporter.class);
         NeoForge.EVENT_BUS.register(ApparatusRecipeImporter.class);
+        NeoForge.EVENT_BUS.register(fun.dungeon.debauchery.arskingdom.heart.HeartEvents.class);
+        NeoForge.EVENT_BUS.register(fun.dungeon.debauchery.arskingdom.source.HeartSync.class);
         NeoForge.EVENT_BUS.register(fun.dungeon.debauchery.arskingdom.research.ResearchEffects.class);
     }
 
     private static void onCommonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(ColonyDyeSweeps::subscribeMineColonies);
         event.enqueueWork(AKJobs::registerCitizenSounds);
+        event.enqueueWork(fun.dungeon.debauchery.arskingdom.heart.HeartEvents::subscribeMineColonies);
+        // The Heart dyes like a source relay: Ars Deco's 16 relay textures (M3a).
+        event.enqueueWork(() -> fun.dungeon.debauchery.arskingdom.compat.ArsDecoBridge.registerTarget(
+                AKBlocks.HEART.get(), AKItems.HEART.get(), "source_relay"));
+        // The keeper's "needs a Heart" message clears once the colony has one.
+        event.enqueueWork(() -> InteractionValidatorRegistry.registerStandardPredicate(
+                Component.translatable(fun.dungeon.debauchery.arskingdom.ai.EntityAIWorkSourceKeeper.NO_HEART_KEY),
+                citizen -> !fun.dungeon.debauchery.arskingdom.source.ColonySourceStore.hasHeart(citizen.getColony())));
+        // Waiting-for-source messages clear once the citizen's draw is granted (or the cause goes away).
+        for (var status : java.util.List.of(fun.dungeon.debauchery.arskingdom.source.SourceDraw.Status.WAITING,
+                fun.dungeon.debauchery.arskingdom.source.SourceDraw.Status.NO_HEART, fun.dungeon.debauchery.arskingdom.source.SourceDraw.Status.TOO_BIG)) {
+            String key = switch (status) {
+                case WAITING -> fun.dungeon.debauchery.arskingdom.source.SourceDraw.WAITING_KEY;
+                case NO_HEART -> fun.dungeon.debauchery.arskingdom.source.SourceDraw.NO_HEART_KEY;
+                default -> fun.dungeon.debauchery.arskingdom.source.SourceDraw.TOO_BIG_KEY;
+            };
+            event.enqueueWork(() -> InteractionValidatorRegistry.registerStandardPredicate(Component.translatable(key),
+                    citizen -> fun.dungeon.debauchery.arskingdom.source.SourceDraw.isBlocked(citizen, status)));
+        }
         // The battlemage's "not allowed to work" message clears itself once it is fully equipped.
         event.enqueueWork(() -> InteractionValidatorRegistry.registerStandardPredicate(
                 Component.translatable(EntityAIBattlemage.NOT_ALLOWED_KEY), BattlemageEquipment::isUnequippedBattlemage));

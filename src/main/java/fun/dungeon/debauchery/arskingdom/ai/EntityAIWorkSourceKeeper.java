@@ -6,7 +6,6 @@ import static com.minecolonies.api.entity.ai.statemachine.states.AIWorkerState.S
 
 import com.google.common.reflect.TypeToken;
 import com.hollingsworth.arsnouveau.client.particle.ParticleColor;
-import com.hollingsworth.arsnouveau.common.block.tile.SourceJarTile;
 import com.hollingsworth.arsnouveau.common.entity.EntityFollowProjectile;
 import com.minecolonies.api.colony.interactionhandling.ChatPriority;
 import com.minecolonies.api.colony.requestsystem.requestable.Burnable;
@@ -20,28 +19,30 @@ import fun.dungeon.debauchery.arskingdom.building.SourceKeeping;
 import fun.dungeon.debauchery.arskingdom.colony.ColonyRules;
 import fun.dungeon.debauchery.arskingdom.compat.ArsDecoBridge;
 import fun.dungeon.debauchery.arskingdom.job.JobSourceKeeper;
-import java.util.List;
+import fun.dungeon.debauchery.arskingdom.research.ArcanaResearch;
+import fun.dungeon.debauchery.arskingdom.source.ColonySourceStore;
+import fun.dungeon.debauchery.arskingdom.source.SourceOverflow;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Tuple;
-import com.minecolonies.core.entity.pathfinding.navigation.EntityNavigationUtils;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The source keeper's work loop:
+ * The source keeper's work loop (Chunk 11b / M3a): it turns fuel and food into source in the colony's Heart of the
+ * Kingdom.
  * <ol>
- *   <li>DECIDE: any jar with room in the Sanctum or an Imbuement Hall? Fuel in hand? Fuel in the Sanctum? Otherwise request fuel.</li>
- *   <li>GET_FUEL: walk to the hut and take a stack of fuel from the Sanctum's storage.</li>
- *   <li>FILL_JAR: walk to the target jar and burn one fuel item into it (particles in the jar's dye).</li>
+ *   <li>DECIDE: is there a Heart, and room in the store? Something to burn in hand? In the Sanctum? Otherwise request
+ *   fuel (players can also stock source berry pies through the Sanctum's minimum stock).</li>
+ *   <li>GET_FUEL: walk to the hut and take up to a stack of fuel or food from the Sanctum's storage.</li>
+ *   <li>FILL_HEART: walk to the Heart and burn one item into the store (particles in the Heart's dye).</li>
  * </ol>
- * The keeper fills one jar completely before moving on: the target is kept until it is full (or gone), and
- * only then is the next one chosen. Imbuement Hall jars come first (emptiest first), then the Sanctum's; a hall jar
- * needing source also takes over from a Sanctum jar in progress.
+ * Full store: the overflow goes into the colony's jars ({@link SourceOverflow}); with those full too, it idles. No Heart: a BLOCKING message, cleared once a Heart is placed.
  */
 public class EntityAIWorkSourceKeeper extends AbstractEntityAIInteract<JobSourceKeeper, BuildingSourceSanctum> {
+    public static final String NO_HEART_KEY = "com.ars_kingdom.interaction.sourcekeeper.noheart";
+
     private enum KeeperState implements IAIState {
-        GET_FUEL, FILL_JAR;
+        GET_FUEL, FILL_HEART;
 
         @Override
         public boolean isOkayToEat() {
@@ -53,8 +54,6 @@ public class EntityAIWorkSourceKeeper extends AbstractEntityAIInteract<JobSource
     private static final int FUEL_REQUEST = 16;
     private static final int IDLE_DELAY = 100;
 
-    private BlockPos targetJar;
-
     @SuppressWarnings("unchecked")
     public EntityAIWorkSourceKeeper(JobSourceKeeper job) {
         super(job);
@@ -63,7 +62,7 @@ public class EntityAIWorkSourceKeeper extends AbstractEntityAIInteract<JobSource
                 new AITarget<IAIState>(START_WORKING, DECIDE, 20),
                 new AITarget<IAIState>(DECIDE, this::decide, 20),
                 new AITarget<IAIState>(KeeperState.GET_FUEL, this::getFuel, 20),
-                new AITarget<IAIState>(KeeperState.FILL_JAR, this::fillJar, 20));
+                new AITarget<IAIState>(KeeperState.FILL_HEART, this::fillHeart, 20));
         worker.setCanPickUpLoot(true);
     }
 
@@ -72,56 +71,30 @@ public class EntityAIWorkSourceKeeper extends AbstractEntityAIInteract<JobSource
         return BuildingSourceSanctum.class;
     }
 
-    /** Jars with room in the Sanctum and in the colony's Imbuement Halls. */
-    private List<SourceJarTile> jarsWithRoom() {
-        return SourceKeeping.jarsWithRoom((ServerLevel) world, building.servedAreas());
-    }
-
-    private boolean hasFuelInHand() {
-        return InventoryUtils.getItemCountInItemHandler(getInventory(), SourceKeeping::isFuel) > 0;
+    private boolean hasBurnableInHand() {
+        return InventoryUtils.getItemCountInItemHandler(getInventory(), SourceKeeping::isBurnable) > 0;
     }
 
     private IAIState decide() {
-        List<SourceJarTile> jars = jarsWithRoom();
-        if (jars.isEmpty()) {
-            if (!building.hasAnyJar()) {
-                worker.getCitizenData().triggerInteraction(new StandardInteraction(
-                        Component.translatable("com.ars_kingdom.interaction.sourcekeeper.nojars"), ChatPriority.BLOCKING));
-            }
+        var colony = building.getColony();
+        if (!ColonySourceStore.hasHeart(colony)) {
+            worker.getCitizenData().triggerInteraction(new StandardInteraction(Component.translatable(NO_HEART_KEY), ChatPriority.BLOCKING));
             setDelay(IDLE_DELAY);
             return IDLE;
         }
-        if (hasFuelInHand()) {
-            // Keep filling the current jar until it is full, unless a higher-priority jar (in a hall) now needs source.
-            if (!hasRoom(targetJar) || (inSanctum(targetJar) && !inSanctum(jars.get(0).getBlockPos()))) {
-                targetJar = jars.get(0).getBlockPos();
-            }
-            return KeeperState.FILL_JAR;
+        if (!SourceOverflow.hasRoom(colony)) {
+            setDelay(IDLE_DELAY);                  // the store is full, and so are the jars
+            return IDLE;
         }
-        if (InventoryUtils.hasItemInProvider(building, SourceKeeping::isFuel)) {
+        if (hasBurnableInHand()) {
+            return KeeperState.FILL_HEART;
+        }
+        if (InventoryUtils.hasItemInProvider(building, SourceKeeping::isBurnable)) {
             return KeeperState.GET_FUEL;
         }
         requestFuel();
         setDelay(IDLE_DELAY);
         return IDLE;
-    }
-
-    /** Whether the current target is still a jar with room (so the keeper keeps filling it). */
-    private boolean hasRoom(BlockPos pos) {
-        return pos != null && world.getBlockEntity(pos) instanceof SourceJarTile jar && jar.getSource() < jar.getMaxSource()
-                && SourceKeeping.inAny(pos, building.servedAreas());
-    }
-
-    private boolean inSanctum(BlockPos pos) {
-        return SourceKeeping.inAny(pos, List.of(building.getCorners()));
-    }
-
-    /**
-     * Walks to a jar. Inside the Sanctum: MineColonies' in-building walk. Elsewhere (a hall's jar): a plain walk, since
-     * the in-building walk keeps the path near the Sanctum and may never reach a hall across the colony.
-     */
-    private boolean walkToJar(BlockPos pos) {
-        return inSanctum(pos) ? walkToWorkPos(pos) : EntityNavigationUtils.walkToPos(worker, pos, 3, true);
     }
 
     private void requestFuel() {
@@ -135,42 +108,45 @@ public class EntityAIWorkSourceKeeper extends AbstractEntityAIInteract<JobSource
         if (!walkToBuilding()) {
             return KeeperState.GET_FUEL;
         }
-        InventoryUtils.transferXOfFirstSlotInProviderWithIntoNextFreeSlotInItemHandler(building, SourceKeeping::isFuel, 64, getInventory());
+        InventoryUtils.transferXOfFirstSlotInProviderWithIntoNextFreeSlotInItemHandler(building, SourceKeeping::isBurnable, 64, getInventory());
         return DECIDE;
     }
 
-    private IAIState fillJar() {
-        if (targetJar == null || !(world.getBlockEntity(targetJar) instanceof SourceJarTile jar) || jar.getSource() >= jar.getMaxSource()) {
+    private IAIState fillHeart() {
+        var colony = building.getColony();
+        BlockPos heart = ColonySourceStore.heart(colony);
+        if (heart == null) {
             return DECIDE;
         }
-        if (!walkToJar(targetJar)) {
-            return KeeperState.FILL_JAR;
+        if (!walkToWorkPos(heart)) {
+            return KeeperState.FILL_HEART;
         }
-        int slot = InventoryUtils.findFirstSlotInItemHandlerWith(getInventory(), SourceKeeping::isFuel);
+        int slot = InventoryUtils.findFirstSlotInItemHandlerWith(getInventory(), SourceKeeping::isBurnable);
         if (slot < 0) {
             return DECIDE;
         }
-        ItemStack fuel = getInventory().getStackInSlot(slot);
-        int source = SourceKeeping.sourceFor(fuel, building.getBuildingLevel(), getPrimarySkillLevel());
+        ItemStack item = getInventory().getStackInSlot(slot);
+        int source = SourceKeeping.sourceFor(item, ColonySourceStore.sanctumLevel(colony), getPrimarySkillLevel(),
+                ArcanaResearch.strength(colony, ArcanaResearch.SANCTUM_EFFICIENCY));
         getInventory().extractItem(slot, 1, false);
-        jar.addSource(source);
-        spawnParticles(jar);
+        SourceOverflow.add(colony, source);         // what the Heart can't hold goes to the colony's jars
+        spawnParticles(heart);
 
         worker.getCitizenExperienceHandler().addExperience(0.5);
         incrementActionsDoneAndDecSaturation();
-        // Focus (the secondary skill) makes the keeper quicker between fuel items.
+        // Focus (the secondary skill) makes the keeper quicker between items.
         setDelay(Math.max(20, 60 - getSecondarySkillLevel() / 2));
         return DECIDE;
     }
 
-    /** Source flies from the keeper into the jar, in the jar's dye colour when the colony's rule allows it. */
-    private void spawnParticles(SourceJarTile jar) {
+    /** Source flies from the keeper into the Heart, in its dye colour when the colony's rule allows it. */
+    private void spawnParticles(BlockPos heart) {
         ServerLevel level = (ServerLevel) world;
         BlockPos from = worker.blockPosition().above();
-        ParticleColor color = ArsDecoBridge.getColor(level, jar.getBlockPos())
+        ParticleColor color = ArsDecoBridge.getColor(level, heart)
                 .filter(d -> ColonyRules.recolorTransferParticles(building.getColony()))
                 .map(ArsDecoBridge::particleColor)
                 .orElse(new ParticleColor(255, 25, 180));
-        EntityFollowProjectile.spawn(level, from, jar.getBlockPos(), color.getRedInt(), color.getGreenInt(), color.getBlueInt());
+        EntityFollowProjectile.spawn(level, from, heart, color.getRedInt(), color.getGreenInt(), color.getBlueInt());
     }
 }

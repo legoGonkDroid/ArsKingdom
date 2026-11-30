@@ -28,11 +28,12 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Turns every plain {@code ars_nouveau:enchanting_apparatus} recipe that Ars Nouveau itself ships (config
- * {@code artificer_ars_nouveau_only}, on by default: addons' and other mods' are left out, judged by the jar the recipe
- * file comes from), including the ones that keep the reagent's data, into a MineColonies custom recipe for the Artificer
+ * Turns every plain {@code ars_nouveau:enchanting_apparatus} recipe in the live recipe manager (Ars's own and any
+ * addon's; config {@code artificer_ars_nouveau_only} limits it to the ones Ars Nouveau itself ships, judged by the jar the
+ * recipe file comes from), including the ones that keep the reagent's data, into a MineColonies custom recipe for the Artificer
  * ({@code artificer_custom}, intermediate: the Enchanting Apparatus). The dynamic apparatus types (enchanting, armor
- * upgrades, spell writing, reactive) are separate recipe types and aren't imported.
+ * upgrades, spell writing, reactive) are separate recipe types and aren't imported. Neither are recipes the hall could never
+ * run: more than {@link #MAX_PEDESTAL_ITEMS} pedestal items, or more than {@link #MAX_SOURCE} source.
  *
  * <p>Inputs are the reagent plus the pedestal items, all consumed. Secondary outputs: the pedestal items' crafting
  * remainders (buckets and the like), and items Ars doesn't consume ({@code ars_nouveau:apparatus_not_consumed}), which
@@ -41,6 +42,11 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class ApparatusRecipeImporter {
     public static final String CRAFTER = "artificer_custom";
+
+    /** An apparatus in the hall has 8 pedestals. */
+    public static final int MAX_PEDESTAL_ITEMS = 8;
+    /** Every apparatus of a level 3 hall has at least 6 staging jars of 10,000 within reach. */
+    public static final int MAX_SOURCE = 60_000;
 
     private ApparatusRecipeImporter() {
     }
@@ -76,10 +82,10 @@ public final class ApparatusRecipeImporter {
     }
 
     private static boolean arsNouveauOnly() {
-        return !AKConfig.SPEC.isLoaded() || AKConfig.ARTIFICER_ARS_NOUVEAU_ONLY.get();
+        return AKConfig.SPEC.isLoaded() && AKConfig.ARTIFICER_ARS_NOUVEAU_ONLY.get();
     }
 
-    /** Imports every plain apparatus recipe Ars Nouveau ships (or every one, with the option off); returns how many. */
+    /** Imports every plain apparatus recipe the hall can run (with the option on, only Ars Nouveau's); returns how many. */
     public static int importAll(MinecraftServer server) {
         CustomRecipeManager manager = CustomRecipeManager.getInstance();
         boolean skip = !AKConfig.SPEC.isLoaded() || AKConfig.SKIP_ARCHWOOD_DUPLICATES.get();
@@ -102,13 +108,13 @@ public final class ApparatusRecipeImporter {
             manager.addRecipe(recipe);
             added++;
         }
-        ArsKingdom.LOGGER.info("Artificer: imported {} apparatus recipes ({} skipped for Archwood or unusable, {} from addons left out)",
+        ArsKingdom.LOGGER.info("Artificer: imported {} apparatus recipes ({} skipped for Archwood or unusable, {} from addons left out by config)",
                 added, skipped, addons);
         return added;
     }
 
-    /** The reagent and the pedestal items (one stack per kind, counted) of an Ars apparatus recipe. */
-    public record Parts(ItemStack reagent, List<ItemStack> pedestalItems) {
+    /** The reagent, the pedestal items (one stack per kind, counted) and the source cost of an Ars apparatus recipe. */
+    public record Parts(ItemStack reagent, List<ItemStack> pedestalItems, int sourceCost) {
     }
 
     /** The parts of the Ars recipe behind one of our recipe ids ({@link #idFor}), or null if it's gone. */
@@ -131,7 +137,7 @@ public final class ApparatusRecipeImporter {
         for (Ingredient ingredient : recipe.pedestalItems()) {
             add(pedestal, first(ingredient).copyWithCount(1));
         }
-        return new Parts(first(recipe.reagent()).copyWithCount(1), pedestal);
+        return new Parts(first(recipe.reagent()).copyWithCount(1), pedestal, recipe.sourceCost());
     }
 
     /** Our recipe id for an Ars recipe: {@code ars_kingdom:apparatus/<namespace>/<path>}. */
@@ -139,12 +145,13 @@ public final class ApparatusRecipeImporter {
         return ArsKingdom.id("apparatus/" + arsId.getNamespace() + "/" + arsId.getPath());
     }
 
-    /** The custom recipe for one apparatus recipe, or null when an ingredient is empty or it has no result. */
+    /** The custom recipe for one apparatus recipe, or null when an ingredient is empty, it has no result or the hall could never run it. */
     @Nullable
     public static CustomRecipe convert(ResourceLocation arsId, EnchantingApparatusRecipe recipe) {
         ItemStack reagent = first(recipe.reagent());
         ItemStack output = recipe.result().copy();
-        if (reagent.isEmpty() || output.isEmpty()) {
+        if (reagent.isEmpty() || output.isEmpty() || recipe.sourceCost() > MAX_SOURCE
+                || recipe.pedestalItems().size() > MAX_PEDESTAL_ITEMS) {
             return null;
         }
         List<ItemStack> all = new ArrayList<>();

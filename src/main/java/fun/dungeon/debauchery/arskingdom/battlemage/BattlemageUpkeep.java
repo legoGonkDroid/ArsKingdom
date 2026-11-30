@@ -32,7 +32,8 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
  *   mana + its per-book-tier bonus + the worn armor's max-mana bonuses; it regenerates every second by Ars's base regen
  *   + its per-book-tier bonus + the armor's regen bonuses. Citizens have no Ars mana capability or attributes, so these
  *   are computed from Ars's server config and the worn stacks. No book, no mana.</li>
- *   <li><b>Jar top-up</b>: within 10 blocks of its tower, the battlemage also draws source from the tower's jars.</li>
+ *   <li><b>Refill</b>: within 10 blocks of its tower, the battlemage tops up from the colony's Heart of the Kingdom
+ *   (not queued: battlemages come first).</li>
  *   <li><b>Armor repair</b>: Ars's {@code RepairingPerk.attemptRepair} every 200 ticks per damaged worn piece (base rate +
  *   Repairing perk level, 20 mana), but never below a reserve of two attacks, so combat comes first.</li>
  * </ul>
@@ -45,7 +46,6 @@ public final class BattlemageUpkeep {
     private static final int REGEN_INTERVAL = 20;
     private static final int REFILL_INTERVAL = 100;
     private static final double REFILL_DISTANCE_SQ = 10 * 10;
-    private static final int JAR_RANGE = 6;
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
     private BattlemageUpkeep() {
@@ -149,7 +149,10 @@ public final class BattlemageUpkeep {
         return total[0];
     }
 
-    /** Tops the battlemage's mana up from the tower's jars while it is at the tower. */
+    /**
+     * Tops the battlemage's mana up from the colony's Heart of the Kingdom while it is within 10 blocks of its tower's hut
+     * (M3a). Not queued: battlemages come first, taking whatever the store holds even while crafters wait.
+     */
     private static void refill(AbstractEntityCitizen citizen, JobBattlemage<?> job, IBuilding tower, double cap) {
         BlockPos hut = tower.getPosition();
         if (citizen.blockPosition().distSqr(hut) > REFILL_DISTANCE_SQ) {
@@ -159,14 +162,13 @@ public final class BattlemageUpkeep {
         if (missing <= 0) {
             return;
         }
-        Level level = citizen.level();
-        int available = 0;
-        for (ISpecialSourceProvider provider : SourceUtil.canTakeSource(hut, level, JAR_RANGE)) {
-            available += provider.getSource().getSource();
-        }
-        int take = Math.min(missing, available);
-        if (take > 0 && SourceUtil.takeSourceMultipleWithParticles(hut, citizen.blockPosition(), level, JAR_RANGE, take) != null) {
-            job.setStoredMana(job.getStoredMana() + take);
+        int taken = fun.dungeon.debauchery.arskingdom.source.ColonySourceStore.takeUpTo(tower.getColony(), missing);
+        if (taken > 0) {
+            job.setStoredMana(job.getStoredMana() + taken);
+            if (citizen.level() instanceof net.minecraft.server.level.ServerLevel level) {
+                com.hollingsworth.arsnouveau.common.entity.EntityFollowProjectile.spawn(level, hut.above(), citizen.blockPosition().above(),
+                        255, 25, 180);
+            }
         }
     }
 

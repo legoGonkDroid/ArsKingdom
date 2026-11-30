@@ -44,7 +44,7 @@ public final class ResearchTests {
     public static void researchInArchwoodBranch(GameTestHelper helper) {
         IGlobalResearchTree tree = IGlobalResearchTree.getInstance();
         helper.assertTrue(tree.getBranches().contains(BRANCH), "Archwood's branch is loaded: " + tree.getBranches());
-        List<String> huts = new ArrayList<>(List.of("arcanistworkshop", "artificerhall", "imbuementhall"));
+        List<String> huts = new ArrayList<>(List.of("artificerhall", "imbuementhall"));
         for (MageSchool school : MageSchool.values()) {
             huts.add("magetower" + school.id());
         }
@@ -55,7 +55,7 @@ public final class ResearchTests {
             helper.assertTrue(tree.getResearchForEffect(effect) != null && !tree.getResearchForEffect(effect).isEmpty(),
                     hut + ": a research grants " + effect + ", so the hut is locked until then");
         }
-        for (String gearHut : List.of("arcanistworkshop", "artificerhall", "magetowerred")) {
+        for (String gearHut : List.of("artificerhall", "magetowerred")) {
             helper.assertTrue(ARCHWOOD_CRAFTING.equals(tree.getResearch(BRANCH, research(gearHut)).getParent()),
                     gearHut + ": needs Archwood's Ars Crafting Recipes first");
         }

@@ -21,8 +21,14 @@ public final class AKItems {
     public static final DeferredItem<ItemBlockHut> SOURCE_SANCTUM = ITEMS.register(AKBlocks.SOURCE_SANCTUM.getId().getPath(),
             () -> new ItemBlockHut(AKBlocks.SOURCE_SANCTUM.get(), new Item.Properties()));
 
-    public static final DeferredItem<ItemBlockHut> ARCANIST_WORKSHOP = ITEMS.register(AKBlocks.ARCANIST_WORKSHOP.getId().getPath(),
-            () -> new ItemBlockHut(AKBlocks.ARCANIST_WORKSHOP.get(), new Item.Properties()));
+    /** The Heart's item renders the same GeckoLib model (client only: the renderer is made on first use). */
+    public static final DeferredItem<com.hollingsworth.arsnouveau.common.items.RendererBlockItem> HEART = ITEMS.register(AKBlocks.HEART.getId().getPath(),
+            () -> new com.hollingsworth.arsnouveau.common.items.RendererBlockItem(AKBlocks.HEART.get(), new Item.Properties().stacksTo(1)) {
+                @Override
+                public java.util.function.Supplier<net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer> getRenderer() {
+                    return fun.dungeon.debauchery.arskingdom.client.HeartRendering.itemRenderer();
+                }
+            });
 
     public static final DeferredItem<ItemBlockHut> IMBUEMENT_HALL = ITEMS.register(AKBlocks.IMBUEMENT_HALL.getId().getPath(),
             () -> new ItemBlockHut(AKBlocks.IMBUEMENT_HALL.get(), new Item.Properties()));
@@ -42,7 +48,7 @@ public final class AKItems {
             .icon(() -> SOURCE_SANCTUM.get().getDefaultInstance())
             .displayItems((params, output) -> {
                 output.accept(SOURCE_SANCTUM.get());
-                output.accept(ARCANIST_WORKSHOP.get());
+                output.accept(HEART.get());
                 output.accept(IMBUEMENT_HALL.get());
                 output.accept(ARTIFICER_HALL.get());
                 MAGE_TOWERS.values().forEach(item -> output.accept(item.get()));

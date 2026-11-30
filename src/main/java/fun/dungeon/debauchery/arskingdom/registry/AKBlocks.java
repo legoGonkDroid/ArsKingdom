@@ -3,7 +3,6 @@ package fun.dungeon.debauchery.arskingdom.registry;
 import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageSchools;
 import fun.dungeon.debauchery.arskingdom.battlemage.MageSchool;
-import fun.dungeon.debauchery.arskingdom.hut.blocks.BlockHutArcanistWorkshop;
 import fun.dungeon.debauchery.arskingdom.hut.blocks.BlockHutImbuementHall;
 import fun.dungeon.debauchery.arskingdom.hut.blocks.BlockHutArtificerHall;
 import fun.dungeon.debauchery.arskingdom.hut.blocks.BlockHutMageTower;
@@ -19,8 +18,9 @@ public final class AKBlocks {
     public static final DeferredBlock<BlockHutSourceSanctum> SOURCE_SANCTUM =
             BLOCKS.register(BlockHutSourceSanctum.HUT_NAME, BlockHutSourceSanctum::new);
 
-    public static final DeferredBlock<BlockHutArcanistWorkshop> ARCANIST_WORKSHOP =
-            BLOCKS.register(BlockHutArcanistWorkshop.HUT_NAME, BlockHutArcanistWorkshop::new);
+    /** The Heart of the Kingdom: the colony source store (M3a). */
+    public static final DeferredBlock<fun.dungeon.debauchery.arskingdom.heart.HeartBlock> HEART =
+            BLOCKS.register(fun.dungeon.debauchery.arskingdom.heart.HeartBlock.ID, fun.dungeon.debauchery.arskingdom.heart.HeartBlock::new);
 
     public static final DeferredBlock<BlockHutImbuementHall> IMBUEMENT_HALL =
             BLOCKS.register(BlockHutImbuementHall.HUT_NAME, BlockHutImbuementHall::new);

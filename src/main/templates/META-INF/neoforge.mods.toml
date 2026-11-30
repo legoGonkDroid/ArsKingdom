@@ -54,7 +54,7 @@ versionRange = "[1.0,)"
 ordering = "AFTER"
 side = "BOTH"
 
-# Archwood Collective style pack: used for every hut it provides (see PLAN.md, "Building style").
+# Archwood Collective style pack: used for every hut it provides (see CLAUDE.md, "Blueprint style guide").
 [[dependencies.${mod_id}]]
 modId = "archwoodcolonies"
 type = "required"

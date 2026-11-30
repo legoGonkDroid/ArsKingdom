@@ -51,7 +51,7 @@ def check(jar, folder):
 
 def self_test(jar):
     with tempfile.TemporaryDirectory() as tmp:
-        dup = {"type": "recipe", "crafter": "arcanist_custom", "inputs": [{"id": "minecraft:leather", "count": 1}],
+        dup = {"type": "recipe", "crafter": "artificer_custom", "inputs": [{"id": "minecraft:leather", "count": 1}],
                "result": {"id": "ars_nouveau:arcanist_robes", "count": 1}}
         Path(tmp, "robes.json").write_text(json.dumps(dup))
         if check(jar, tmp) != 1:

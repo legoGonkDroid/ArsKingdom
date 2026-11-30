@@ -1,12 +1,18 @@
 package fun.dungeon.debauchery.arskingdom.building;
 
 import com.hollingsworth.arsnouveau.common.block.tile.SourceJarTile;
+import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 import fun.dungeon.debauchery.arskingdom.config.AKConfig;
+import fun.dungeon.debauchery.arskingdom.source.ColonySourceStore;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -14,15 +20,18 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 
 /**
- * The source keeper's rules (Chunk 6), kept free of AI code so they can be gametested.
+ * The source keeper's rules (Chunk 6, reworked for the Heart of the Kingdom in Chunk 11b / M3a), kept free of AI code so
+ * they can be gametested.
  *
- * <p>Fuel is any furnace fuel that leaves nothing behind (no lava buckets). Like Ars Nouveau's Volcanic
- * Sourcelink, one fuel item is worth {@code burnTime / 12} source (coal: 133); the keeper multiplies that by the
- * Sanctum's level and its Mana skill: {@code × level × (1 + mana / 50) × keeper_efficiency}.
+ * <p>The keeper burns <b>fuel</b> (worth {@code burnTime / 12}, like Ars's Volcanic Sourcelink; coal: 133) or <b>food</b>
+ * (worth {@code 11 x nutrition + 60 x saturation}, like Ars's Mycelial Sourcelink). Foods in
+ * {@code #ars_kingdom:sanctum/sourceberry_foods} are worth {@code sourceberry_food_multiplier} (x3) as much. Per item:
+ * {@code base x generation multiplier(Sanctum level) x (1 + Mana/50) x (1 + Sanctum Efficiency) x keeper_efficiency}.
  */
 public final class SourceKeeping {
     /** Burn time per point of source, as Ars's Volcanic Sourcelink. */
     public static final int BURN_TICKS_PER_SOURCE = 12;
+    public static final TagKey<Item> SOURCEBERRY_FOODS = TagKey.create(Registries.ITEM, ArsKingdom.id("sanctum/sourceberry_foods"));
 
     private SourceKeeping() {
     }
@@ -31,47 +40,37 @@ public final class SourceKeeping {
         return !stack.isEmpty() && stack.getBurnTime(RecipeType.SMELTING) > 0 && !stack.hasCraftingRemainingItem();
     }
 
-    /** Source made from one item of {@code fuel}. */
-    public static int sourceFor(ItemStack fuel, int buildingLevel, int manaSkill) {
-        if (!isFuel(fuel)) {
+    public static boolean isFood(ItemStack stack) {
+        return !stack.isEmpty() && stack.getFoodProperties(null) != null && !stack.hasCraftingRemainingItem();
+    }
+
+    /** Anything the keeper can turn into source. */
+    public static boolean isBurnable(ItemStack stack) {
+        return isFuel(stack) || isFood(stack);
+    }
+
+    /** Source in one item before any multiplier (fuel first; a fuel that's also food counts as fuel). */
+    public static double baseSource(ItemStack stack) {
+        if (isFuel(stack)) {
+            return (double) stack.getBurnTime(RecipeType.SMELTING) / BURN_TICKS_PER_SOURCE;
+        }
+        FoodProperties food = isFood(stack) ? stack.getFoodProperties(null) : null;
+        if (food == null) {
             return 0;
         }
-        double base = (double) fuel.getBurnTime(RecipeType.SMELTING) / BURN_TICKS_PER_SOURCE;
+        double value = 11.0 * food.nutrition() + 60.0 * food.saturation();
+        return stack.is(SOURCEBERRY_FOODS) ? value * AKConfig.SOURCEBERRY_FOOD_MULTIPLIER.get() : value;
+    }
+
+    /** Source made from one item at this Sanctum level, Mana skill and Sanctum Efficiency research. */
+    public static int sourceFor(ItemStack stack, int sanctumLevel, int manaSkill, double efficiencyResearch) {
+        double base = baseSource(stack);
+        if (base <= 0) {
+            return 0;
+        }
         double efficiency = AKConfig.SPEC.isLoaded() ? AKConfig.KEEPER_EFFICIENCY.get() : 1.0;
-        return (int) Math.round(base * Math.max(1, buildingLevel) * (1.0 + Math.max(0, manaSkill) / 50.0) * efficiency);
-    }
-
-    /** Source jars inside the box with room left, emptiest (by fill fraction) first. */
-    public static List<SourceJarTile> jarsWithRoom(ServerLevel level, BlockPos cornerA, BlockPos cornerB) {
-        return jars(level, cornerA, cornerB, true);
-    }
-
-    /**
-     * Source jars with room inside the boxes. The boxes are in priority order: all jars of the first box (emptiest by
-     * fill fraction first), then the next box's, and so on; a jar in two boxes counts for the first.
-     */
-    public static List<SourceJarTile> jarsWithRoom(ServerLevel level, List<net.minecraft.util.Tuple<BlockPos, BlockPos>> boxes) {
-        List<SourceJarTile> jars = new ArrayList<>();
-        for (var box : boxes) {
-            for (SourceJarTile jar : jars(level, box.getA(), box.getB(), true)) {
-                if (jars.stream().noneMatch(j -> j.getBlockPos().equals(jar.getBlockPos()))) {
-                    jars.add(jar);
-                }
-            }
-        }
-        return jars;
-    }
-
-    /** Whether {@code pos} lies inside any of the boxes. */
-    public static boolean inAny(BlockPos pos, List<net.minecraft.util.Tuple<BlockPos, BlockPos>> boxes) {
-        for (var c : boxes) {
-            if (pos.getX() >= Math.min(c.getA().getX(), c.getB().getX()) && pos.getX() <= Math.max(c.getA().getX(), c.getB().getX())
-                    && pos.getY() >= Math.min(c.getA().getY(), c.getB().getY()) && pos.getY() <= Math.max(c.getA().getY(), c.getB().getY())
-                    && pos.getZ() >= Math.min(c.getA().getZ(), c.getB().getZ()) && pos.getZ() <= Math.max(c.getA().getZ(), c.getB().getZ())) {
-                return true;
-            }
-        }
-        return false;
+        return (int) Math.round(base * ColonySourceStore.generationMultiplier(sanctumLevel) * (1.0 + Math.max(0, manaSkill) / 50.0)
+                * (1.0 + Math.max(0, efficiencyResearch)) * efficiency);
     }
 
     /** Source jars inside the box (only those with room when {@code withRoomOnly}), emptiest first. */
@@ -87,8 +86,8 @@ public final class SourceKeeping {
                     continue;
                 }
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
-                    if (be instanceof SourceJarTile jar && box.contains(be.getBlockPos().getCenter())
-                            && (!withRoomOnly || jar.getSource() < jar.getMaxSource())) {
+                    if (be instanceof SourceJarTile jar && !(be instanceof fun.dungeon.debauchery.arskingdom.heart.HeartTile)
+                            && box.contains(be.getBlockPos().getCenter()) && (!withRoomOnly || jar.getSource() < jar.getMaxSource())) {
                         jars.add(jar);
                     }
                 }

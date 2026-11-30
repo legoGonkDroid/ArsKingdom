@@ -34,6 +34,30 @@ public final class ArsDecoBridge {
     private ArsDecoBridge() {
     }
 
+    /**
+     * Makes one of our blocks an Ars Deco dye target that uses an Ars block's 16 dye textures ({@code textureKey}, e.g.
+     * {@code source_relay}). Ars Deco only registers Ars Nouveau's and Ars Additions' blocks, and its maps are private, so
+     * this goes in by reflection: {@code target(...)} runs its lazy initialisation first, then the entry is added to both
+     * maps. Returns false (the block just stays undyed) if an Ars Deco update renamed them.
+     */
+    @SuppressWarnings("unchecked")
+    public static boolean registerTarget(Block block, net.minecraft.world.item.Item item, String textureKey) {
+        try {
+            DyeableArsBlocks.target(block);
+            DyeTarget target = new DyeTarget(block, item, textureKey, net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block));
+            var byBlock = DyeableArsBlocks.class.getDeclaredField("BY_BLOCK");
+            var byItem = DyeableArsBlocks.class.getDeclaredField("BY_ITEM");
+            byBlock.setAccessible(true);
+            byItem.setAccessible(true);
+            ((java.util.Map<Block, DyeTarget>) byBlock.get(null)).put(block, target);
+            ((java.util.Map<net.minecraft.world.item.Item, DyeTarget>) byItem.get(null)).put(item, target);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            fun.dungeon.debauchery.arskingdom.ArsKingdom.LOGGER.warn("Couldn't register {} as an Ars Deco dye target: {}", block, e.toString());
+            return false;
+        }
+    }
+
     public static boolean isTarget(Block block) {
         return DyeableArsBlocks.target(block).isPresent();
     }

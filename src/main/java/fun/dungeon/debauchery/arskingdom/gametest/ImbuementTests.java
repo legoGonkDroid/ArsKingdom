@@ -263,7 +263,14 @@ public final class ImbuementTests {
     @GameTest(template = EMPTY)
     public static void blueprintLoads(GameTestHelper helper) {
         StructurePacks.waitUntilFinishedLoading();
-        String file = "mystic/imbuementhall1.blueprint";
+        for (int level = 1; level <= BuildingImbuementHall.BLUEPRINT_LEVELS; level++) {
+            checkBlueprint(helper, level);
+        }
+        helper.succeed();
+    }
+
+    private static void checkBlueprint(GameTestHelper helper, int hallLevel) {
+        String file = "mystic/imbuementhall" + hallLevel + ".blueprint";
         Blueprint bp = StructurePacks.getBlueprint("Ars Kingdom (Archwood Collective)", file, helper.getLevel().registryAccess());
         helper.assertTrue(bp != null, file + " not found");
         BlockState anchor = bp.getBlockState(bp.getPrimaryBlockOffset());
@@ -288,58 +295,36 @@ public final class ImbuementTests {
                 }
             }
         }
-        helper.assertTrue(chambers.size() == 1, file + ": level 1 has one chamber, got " + chambers.size());
-        BlockPos c = chambers.get(0);
-        int pedestals = 0, jars = 0;
-        for (BlockPos p : BlockPos.betweenClosed(c.offset(-2, -2, -2), c.offset(2, 2, 2))) {
-            if (p.getX() < 0 || p.getY() < 0 || p.getZ() < 0 || p.getX() >= bp.getSizeX() || p.getY() >= bp.getSizeY() || p.getZ() >= bp.getSizeZ()) {
-                continue;
+        helper.assertTrue(chambers.size() == hallLevel, file + ": one chamber per level, got " + chambers.size());
+        for (BlockPos c : chambers) {
+            int pedestals = 0, jars = 0;
+            for (BlockPos p : BlockPos.betweenClosed(c.offset(-2, -2, -2), c.offset(2, 2, 2))) {
+                if (p.getX() < 0 || p.getY() < 0 || p.getZ() < 0 || p.getX() >= bp.getSizeX() || p.getY() >= bp.getSizeY() || p.getZ() >= bp.getSizeZ()) {
+                    continue;
+                }
+                BlockState st = bp.getBlockState(p);
+                boolean near = Math.abs(p.getX() - c.getX()) <= 1 && Math.abs(p.getY() - c.getY()) <= 1 && Math.abs(p.getZ() - c.getZ()) <= 1;
+                if (near && st.is(BlockRegistry.ARCANE_PEDESTAL.get())) {
+                    pedestals++;
+                }
+                if (st.is(block("ars_nouveau:source_jar"))) {
+                    jars++;
+                }
             }
-            BlockState st = bp.getBlockState(p);
-            boolean near = Math.abs(p.getX() - c.getX()) <= 1 && Math.abs(p.getY() - c.getY()) <= 1 && Math.abs(p.getZ() - c.getZ()) <= 1;
-            if (near && st.is(BlockRegistry.ARCANE_PEDESTAL.get())) {
-                pedestals++;
-            }
-            if (st.is(block("ars_nouveau:source_jar"))) {
-                jars++;
-            }
+            helper.assertTrue(pedestals == 8, file + ": 8 pedestals within 1 block of the chamber, got " + pedestals);
+            helper.assertTrue(jars >= 1, file + ": source jars within 2 blocks of the chamber, got " + jars);
         }
-        helper.assertTrue(pedestals == 8, file + ": 8 pedestals within 1 block of the chamber, got " + pedestals);
-        helper.assertTrue(jars >= 1, file + ": source jars within 2 blocks of the chamber, got " + jars);
-        helper.succeed();
     }
 
-    /** The keeper fills jars in built Imbuement Halls first, then in the Sanctum. */
+    /** A built Imbuement Hall learns the imported recipes. */
     @GameTest(template = EMPTY, timeoutTicks = 200)
-    public static void keeperServesHalls(GameTestHelper helper) {
+    public static void hallLearnsRecipes(GameTestHelper helper) {
         var level = helper.getLevel();
-        var jarBlock = block("ars_nouveau:source_jar");
-        BlockPos inA = new BlockPos(1, 1, 1), inB = new BlockPos(5, 1, 1), outside = new BlockPos(9, 1, 1);
-        for (BlockPos p : List.of(inA, inB, outside)) {
-            helper.setBlock(p, jarBlock);
-        }
-        ((SourceJarTile) helper.getBlockEntity(inA)).setSource(1000);
-        List<Tuple<BlockPos, BlockPos>> boxes = List.of(
-                new Tuple<>(helper.absolutePos(new BlockPos(0, 0, 0)), helper.absolutePos(new BlockPos(2, 2, 2))),
-                new Tuple<>(helper.absolutePos(new BlockPos(4, 0, 0)), helper.absolutePos(new BlockPos(6, 2, 2))));
-        List<SourceJarTile> jars = SourceKeeping.jarsWithRoom(level, boxes);
-        helper.assertTrue(jars.size() == 2, "jars in both areas, got " + jars.size());
-        // Boxes are in priority order: the first box's jar comes first even though the second box's is emptier.
-        helper.assertTrue(jars.get(0).getBlockPos().equals(helper.absolutePos(inA)), "first area's jars first");
-        helper.assertTrue(jars.get(1).getBlockPos().equals(helper.absolutePos(inB)), "then the next area's");
-        helper.assertTrue(SourceKeeping.inAny(helper.absolutePos(inB), boxes) && !SourceKeeping.inAny(helper.absolutePos(outside), boxes),
-                "inAny");
-
         IColony colony = IColonyManager.getInstance().createColony(level, helper.absolutePos(new BlockPos(1, 1, 1)),
-                FakePlayerFactory.getMinecraft(level), "ak_imbuement_keeper_test", "Ars Kingdom (Archwood Collective)");
+                FakePlayerFactory.getMinecraft(level), "ak_imbuement_learn_test", "Ars Kingdom (Archwood Collective)");
         helper.assertTrue(colony != null, "colony not created");
         try {
-            BuildingSourceSanctum sanctum = (BuildingSourceSanctum) hut(helper, colony, new BlockPos(1, 3, 5), AKBlocks.SOURCE_SANCTUM.get());
-            helper.assertTrue(sanctum.servedAreas().size() == 1, "no hall yet: the Sanctum only");
             BuildingImbuementHall hall = (BuildingImbuementHall) hut(helper, colony, new BlockPos(5, 3, 5), AKBlocks.IMBUEMENT_HALL.get());
-            helper.assertTrue(sanctum.servedAreas().size() == 2, "a built hall is served too");
-            helper.assertTrue(sanctum.servedAreas().get(0).getA().equals(hall.getCorners().getA()), "the hall comes before the Sanctum");
-
             hall.getFirstModuleOccurance(IAssignsJob.class).assignCitizen(colony.getCitizenManager().createAndRegisterCivilianData());
             ImbuerCraftingModule crafting = hall.getFirstModuleOccurance(ImbuerCraftingModule.class);
             crafting.checkForWorkerSpecificRecipes();

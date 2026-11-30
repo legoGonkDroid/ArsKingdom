@@ -27,6 +27,9 @@ public final class ArsKingdomSavedData extends SavedData {
     /** Chunk → (colonyId << 32 | version). Missing = never swept, or swept while unclaimed. */
     private final Long2LongOpenHashMap chunkStamps = new Long2LongOpenHashMap();
     private int configEpoch;
+    /** Colony source store (M3a): source held per colony, and where its Heart of the Kingdom stands (none: absent). */
+    private final Int2IntOpenHashMap colonySource = new Int2IntOpenHashMap();
+    private final it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap heartPos = new it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap();
     private int configHash;
 
     private ArsKingdomSavedData() {
@@ -55,6 +58,53 @@ public final class ArsKingdomSavedData extends SavedData {
         configEpoch++;
         setDirty();
         return true;
+    }
+
+    // ---- colony source store (M3a) ---------------------------------------------------------------------------------------
+
+    public int colonySource(int colonyId) {
+        return colonySource.get(colonyId);
+    }
+
+    public void setColonySource(int colonyId, int source) {
+        if (source <= 0) {
+            colonySource.remove(colonyId);
+        } else {
+            colonySource.put(colonyId, source);
+        }
+        setDirty();
+    }
+
+    /** The colony's Heart position, or null. */
+    public net.minecraft.core.BlockPos heartPos(int colonyId) {
+        return heartPos.containsKey(colonyId) ? net.minecraft.core.BlockPos.of(heartPos.get(colonyId)) : null;
+    }
+
+    public void setHeartPos(int colonyId, net.minecraft.core.BlockPos pos) {
+        if (pos == null) {
+            heartPos.remove(colonyId);
+        } else {
+            heartPos.put(colonyId, pos.asLong());
+        }
+        setDirty();
+    }
+
+    /** The colony whose Heart stands at {@code pos}, or 0. */
+    public int colonyWithHeartAt(net.minecraft.core.BlockPos pos) {
+        long key = pos.asLong();
+        for (var e : heartPos.int2LongEntrySet()) {
+            if (e.getLongValue() == key) {
+                return e.getIntKey();
+            }
+        }
+        return 0;
+    }
+
+    /** A deleted colony's store goes with it. */
+    public void forgetColony(int colonyId) {
+        colonySource.remove(colonyId);
+        heartPos.remove(colonyId);
+        setDirty();
     }
 
     public static long stamp(int colonyId, int version) {
@@ -116,6 +166,12 @@ public final class ArsKingdomSavedData extends SavedData {
         tag.putLongArray("chunk_stamps", stamps);
         tag.putInt("config_epoch", configEpoch);
         tag.putInt("config_hash", configHash);
+        CompoundTag store = new CompoundTag();
+        colonySource.forEach((id, amount) -> store.putInt(Integer.toString(id), amount));
+        tag.put("colony_source", store);
+        CompoundTag hearts = new CompoundTag();
+        heartPos.forEach((id, pos) -> hearts.putLong(Integer.toString(id), pos));
+        tag.put("heart_pos", hearts);
         return tag;
     }
 
@@ -133,6 +189,14 @@ public final class ArsKingdomSavedData extends SavedData {
         }
         data.configEpoch = tag.getInt("config_epoch");
         data.configHash = tag.getInt("config_hash");
+        CompoundTag store = tag.getCompound("colony_source");
+        for (String key : store.getAllKeys()) {
+            data.colonySource.put(Integer.parseInt(key), store.getInt(key));
+        }
+        CompoundTag hearts = tag.getCompound("heart_pos");
+        for (String key : hearts.getAllKeys()) {
+            data.heartPos.put(Integer.parseInt(key), hearts.getLong(key));
+        }
         return data;
     }
 }
