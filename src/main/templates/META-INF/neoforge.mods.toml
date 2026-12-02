@@ -34,6 +34,13 @@ ordering = "AFTER"
 side = "BOTH"
 
 [[dependencies.${mod_id}]]
+modId = "curios"
+type = "required"
+versionRange = "[9.0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
 modId = "ars_deco"
 type = "required"
 versionRange = "${ars_deco_version_range}"

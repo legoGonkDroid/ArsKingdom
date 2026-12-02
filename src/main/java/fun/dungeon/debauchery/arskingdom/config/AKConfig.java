@@ -40,6 +40,31 @@ public final class AKConfig {
     public static final ModConfigSpec.DoubleValue BATTLEMAGE_HEAL_BELOW;
     public static final ModConfigSpec.IntValue BATTLEMAGE_KITE_DISTANCE;
     public static final ModConfigSpec.DoubleValue BATTLEMAGE_RESUME_MANA;
+    public static final ModConfigSpec.DoubleValue ORB_TIER_SECONDS;
+    public static final ModConfigSpec.DoubleValue ORB_HOLD_SECONDS;
+    public static final ModConfigSpec.DoubleValue ORB_CHARGE_SLOW;
+    public static final ModConfigSpec.IntValue ORB_MAX_TIER;
+    public static final ModConfigSpec.BooleanValue ORB_ANY_DIMENSION;
+    public static final ModConfigSpec.BooleanValue ORB_FRIENDLY_FIRE;
+    public static final ModConfigSpec.DoubleValue BEAM_DAMAGE;
+    public static final ModConfigSpec.DoubleValue BEAM_DAMAGE_PER_TIER;
+    public static final ModConfigSpec.DoubleValue BEAM_SECONDS;
+    public static final ModConfigSpec.DoubleValue BEAM_SECONDS_PER_TIER;
+    public static final ModConfigSpec.DoubleValue BEAM_RANGE;
+    public static final ModConfigSpec.DoubleValue BEAM_RANGE_PER_TIER;
+    public static final ModConfigSpec.DoubleValue BEAM_RADIUS;
+    public static final ModConfigSpec.DoubleValue BEAM_RADIUS_PER_TIER;
+    public static final ModConfigSpec.DoubleValue BEAM_HARDNESS;
+    public static final ModConfigSpec.DoubleValue BEAM_HARDNESS_PER_TIER;
+    public static final ModConfigSpec.DoubleValue BEAM_EXTEND_SECONDS;
+    public static final ModConfigSpec.DoubleValue BEAM_AMPLIFY_DAMAGE;
+    public static final ModConfigSpec.DoubleValue BEAM_PIERCE_RANGE;
+    public static final ModConfigSpec.BooleanValue BEAM_DESTROYS_BLOCKS;
+    public static final ModConfigSpec.BooleanValue BEAM_DESTROYS_BLOCK_ENTITIES;
+    public static final ModConfigSpec.BooleanValue BEAM_DROPS;
+    public static final ModConfigSpec.BooleanValue BEAM_SPARES_OWN_COLONY;
+    public static final ModConfigSpec.DoubleValue BEAM_BASE_COST;
+    public static final ModConfigSpec.DoubleValue BEAM_COST_GROWTH;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> TEAM_COLOR_DYES;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> BUILDING_COLORS;
     public static final ModConfigSpec.IntValue SWEEP_CHUNKS_PER_TICK;
@@ -149,6 +174,39 @@ public final class AKConfig {
         ARTIFICER_ARS_NOUVEAU_ONLY = b.comment("Only give the Artificer the apparatus recipes Ars Nouveau itself ships (not addons' or other mods'),",
                         "judged by the mod jar the recipe file comes from. Read when recipes are imported (server start, /reload).")
                 .define("artificer_ars_nouveau_only", false);
+        b.pop();
+
+        b.comment("The Orb: big charged spells paid with a Heart's source.").push("orb");
+        ORB_TIER_SECONDS = b.comment("Seconds of charging per tier.").defineInRange("tier_seconds", 0.5, 0.05, 600.0);
+        ORB_HOLD_SECONDS = b.comment("A charged spell goes off by itself this many seconds after the key is released.")
+                .defineInRange("hold_seconds", 10.0, 0.05, 3600.0);
+        ORB_CHARGE_SLOW = b.comment("How much slower a charging player walks (0.7 = 70% slower).").defineInRange("charge_slow", 0.7, 0.0, 1.0);
+        ORB_MAX_TIER = b.comment("Highest tier a spell can be charged to. 0 = no limit but the Heart's source.")
+                .defineInRange("max_tier", 0, 0, 10_000);
+        ORB_ANY_DIMENSION = b.comment("Orbs work in every dimension, not only their colony's.").define("any_dimension", true);
+        ORB_FRIENDLY_FIRE = b.comment("Heart spells hurt everyone but their caster. Off: they spare the colony's citizens and members, teammates,",
+                "their pets and summons, and other players while PvP is off.").define("friendly_fire", false);
+        b.comment("Beam heart glyph. Each value grows by its per_tier with every tier, the first included.").push("beam");
+        BEAM_BASE_COST = b.comment("Source the first tier costs.").defineInRange("base_cost", 5000.0, 1.0, 1.0e9);
+        BEAM_COST_GROWTH = b.comment("Each tier costs this many times the one before.").defineInRange("cost_growth", 1.5, 1.0, 100.0);
+        BEAM_DAMAGE = b.comment("Damage, twice a second.").defineInRange("damage", 4.0, 0.0, 1.0e6);
+        BEAM_DAMAGE_PER_TIER = b.defineInRange("damage_per_tier", 2.0, 0.0, 1.0e6);
+        BEAM_SECONDS = b.comment("How long it lasts.").defineInRange("seconds", 3.0, 0.05, 600.0);
+        BEAM_SECONDS_PER_TIER = b.defineInRange("seconds_per_tier", 0.5, 0.0, 600.0);
+        BEAM_RANGE = b.comment("Blocks; it never reaches into unloaded chunks.").defineInRange("range", 16.0, 1.0, 512.0);
+        BEAM_RANGE_PER_TIER = b.defineInRange("range_per_tier", 6.0, 0.0, 512.0);
+        BEAM_RADIUS = b.comment("Blocks.").defineInRange("radius", 0.5, 0.1, 32.0);
+        BEAM_RADIUS_PER_TIER = b.defineInRange("radius_per_tier", 0.2, 0.0, 32.0);
+        BEAM_HARDNESS = b.comment("Hardest block it breaks (stone 1.5, deepslate 3, obsidian 50).").defineInRange("hardness", 2.0, 0.0, 1.0e6);
+        BEAM_HARDNESS_PER_TIER = b.defineInRange("hardness_per_tier", 2.5, 0.0, 1.0e6);
+        BEAM_EXTEND_SECONDS = b.comment("Beam form: seconds each Extend Time adds.").defineInRange("extend_seconds", 2.0, 0.0, 600.0);
+        BEAM_AMPLIFY_DAMAGE = b.comment("Beam form: damage each Amplify adds.").defineInRange("amplify_damage", 3.0, 0.0, 1.0e6);
+        BEAM_PIERCE_RANGE = b.comment("Beam form: blocks of range each Pierce adds.").defineInRange("pierce_range", 8.0, 0.0, 512.0);
+        BEAM_DESTROYS_BLOCKS = b.comment("Off: blocks stop it.").define("destroys_blocks", true);
+        BEAM_DESTROYS_BLOCK_ENTITIES = b.comment("Also chests, machines and so on (never colony huts or a Heart).").define("destroys_block_entities", false);
+        BEAM_DROPS = b.comment("Broken blocks drop their items.").define("drops", false);
+        BEAM_SPARES_OWN_COLONY = b.comment("It breaks nothing on the land of the colony that pays for it.").define("spares_own_colony", true);
+        b.pop();
         b.pop();
 
         SPEC = b.build();

@@ -60,6 +60,7 @@ jobs:
           dependencies: |
             ars_nouveau(required){curseforge:ars-nouveau}
             ars_deco(required){curseforge:ars-deco}
+            curios(required){curseforge:curios}
             minecolonies(required){curseforge:minecolonies}
             structurize(required){curseforge:structurize}
             archwoodcolonies(required){curseforge:archwood-colonies}

@@ -65,6 +65,48 @@ public final class ColonySourceStore {
         return byLevel(AKConfig.SANCTUM_GENERATION_MULTIPLIER.get(), sanctumLevel);
     }
 
+    // ---- source held by orb charges that haven't fired ---------------------------------------------------------------------
+
+    /** Source taken out by orb charges that haven't fired: it still counts towards capacity, so a refund always fits. */
+    public static int reserved(IColony colony) {
+        ArsKingdomSavedData data = data(colony);
+        return data == null ? 0 : data.colonyReserved(colony.getID());
+    }
+
+    /** How much more the store takes. */
+    public static int room(IColony colony) {
+        return (int) Math.max(0, (long) capacity(colony) - amount(colony) - reserved(colony));
+    }
+
+    /** Moves exactly {@code amount} from the store into the reserve, or nothing if the store holds less. */
+    public static boolean reserve(IColony colony, int amount) {
+        ArsKingdomSavedData data = data(colony);
+        if (data == null || amount <= 0 || (long) data.colonyReserved(colony.getID()) + amount > Integer.MAX_VALUE || !tryTake(colony, amount)) {
+            return false;
+        }
+        data.setColonyReserved(colony.getID(), data.colonyReserved(colony.getID()) + amount);
+        return true;
+    }
+
+    /** Moves reserved source back into the store, over capacity if need be (capacity may have dropped meanwhile). */
+    public static void refund(IColony colony, int amount) {
+        ArsKingdomSavedData data = data(colony);
+        int back = data == null ? 0 : Math.min(data.colonyReserved(colony.getID()), amount);
+        if (back > 0) {
+            data.setColonyReserved(colony.getID(), data.colonyReserved(colony.getID()) - back);
+            data.setColonySource(colony.getID(), (int) Math.min(Integer.MAX_VALUE, (long) data.colonySource(colony.getID()) + back));
+            HeartSync.changed(colony);
+        }
+    }
+
+    /** Reserved source is spent for good. */
+    public static void consume(IColony colony, int amount) {
+        ArsKingdomSavedData data = data(colony);
+        if (data != null && amount > 0) {
+            data.setColonyReserved(colony.getID(), data.colonyReserved(colony.getID()) - amount);
+        }
+    }
+
     /** Adds up to {@code amount} (never past capacity); returns how much went in. */
     public static int add(IColony colony, int amount) {
         ArsKingdomSavedData data = data(colony);
@@ -72,8 +114,7 @@ public final class ColonySourceStore {
             return 0;
         }
         int now = data.colonySource(colony.getID());
-        int room = Math.max(0, capacity(colony) - now);
-        int added = Math.min(room, amount);
+        int added = Math.min(room(colony), amount);
         if (added > 0) {
             data.setColonySource(colony.getID(), now + added);
             HeartSync.changed(colony);

@@ -62,7 +62,7 @@ public final class SourceOverflow {
 
     /** Whether the Heart or (if overflow is on) any jar has room. */
     public static boolean hasRoom(IColony colony) {
-        return ColonySourceStore.amount(colony) < ColonySourceStore.capacity(colony)
+        return ColonySourceStore.room(colony) > 0
                 || AKConfig.OVERFLOW_ALGORITHM.get() != OverflowAlgorithm.NONE && jars(colony).stream().anyMatch(j -> j.room() > 0);
     }
 

@@ -30,6 +30,10 @@ public final class AKItems {
                 }
             });
 
+    /** The Orb: a curio that casts with a Heart's source. */
+    public static final DeferredItem<fun.dungeon.debauchery.arskingdom.orb.HeartOrbItem> HEART_ORB =
+            ITEMS.register("heart_orb", fun.dungeon.debauchery.arskingdom.orb.HeartOrbItem::new);
+
     public static final DeferredItem<ItemBlockHut> IMBUEMENT_HALL = ITEMS.register(AKBlocks.IMBUEMENT_HALL.getId().getPath(),
             () -> new ItemBlockHut(AKBlocks.IMBUEMENT_HALL.get(), new Item.Properties()));
 
@@ -49,6 +53,7 @@ public final class AKItems {
             .displayItems((params, output) -> {
                 output.accept(SOURCE_SANCTUM.get());
                 output.accept(HEART.get());
+                output.accept(HEART_ORB.get());
                 output.accept(IMBUEMENT_HALL.get());
                 output.accept(ARTIFICER_HALL.get());
                 MAGE_TOWERS.values().forEach(item -> output.accept(item.get()));

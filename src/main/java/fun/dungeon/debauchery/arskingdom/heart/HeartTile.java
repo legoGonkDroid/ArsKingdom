@@ -169,7 +169,8 @@ public class HeartTile extends SourceJarTile implements GeoBlockEntity {
             if (colony == null) {
                 super.setSource(amount);
             } else {
-                ColonySourceStore.set(colony, Math.min(amount, ColonySourceStore.capacity(colony)));
+                ColonySourceStore.set(colony, Math.min(amount,
+                        ColonySourceStore.amount(colony) + ColonySourceStore.room(colony)));
             }
         }
 
@@ -182,7 +183,7 @@ public class HeartTile extends SourceJarTile implements GeoBlockEntity {
             if (toReceive <= 0) {
                 return 0;
             }
-            int room = Math.max(0, ColonySourceStore.capacity(colony) - ColonySourceStore.amount(colony));
+            int room = ColonySourceStore.room(colony);
             int accepted = Math.min(room, toReceive);
             return simulate ? accepted : ColonySourceStore.add(colony, accepted);
         }

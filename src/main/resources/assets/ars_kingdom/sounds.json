@@ -1,0 +1,7 @@
+{
+  "orb.charge": {"subtitle": "ars_kingdom.subtitle.orb.charge", "sounds": [{"name": "ars_kingdom:orb/charge_loop", "attenuation_distance": 24}]},
+  "orb.tier": {"subtitle": "ars_kingdom.subtitle.orb.tier", "sounds": [{"name": "ars_kingdom:orb/tier", "attenuation_distance": 24}]},
+  "orb.cancel": {"subtitle": "ars_kingdom.subtitle.orb.cancel", "sounds": [{"name": "ars_kingdom:orb/cancel", "attenuation_distance": 24}]},
+  "beam.fire": {"subtitle": "ars_kingdom.subtitle.beam.fire", "sounds": [{"name": "ars_kingdom:orb/fire", "attenuation_distance": 32}]},
+  "beam.loop": {"subtitle": "ars_kingdom.subtitle.beam.loop", "sounds": [{"name": "ars_kingdom:orb/beam_loop", "attenuation_distance": 32}]}
+}

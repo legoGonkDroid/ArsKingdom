@@ -4,6 +4,7 @@
   "package": "fun.dungeon.debauchery.arskingdom.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "ArsNouveauAPIMixin",
     "EntityFollowProjectileMixin",
     "RitualBrazierTileMixin"
   ],

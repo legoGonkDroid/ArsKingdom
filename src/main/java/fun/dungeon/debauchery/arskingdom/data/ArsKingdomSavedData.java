@@ -29,6 +29,11 @@ public final class ArsKingdomSavedData extends SavedData {
     private int configEpoch;
     /** Colony source store (M3a): source held per colony, and where its Heart of the Kingdom stands (none: absent). */
     private final Int2IntOpenHashMap colonySource = new Int2IntOpenHashMap();
+    /**
+     * Source taken out of a colony's store by orb charges that haven't fired yet. Saved so a crash can't lose it: no charge survives
+     * a restart, so on load it goes back into {@link #colonySource}.
+     */
+    private final Int2IntOpenHashMap colonyReserved = new Int2IntOpenHashMap();
     private final it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap heartPos = new it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap();
     private int configHash;
 
@@ -75,6 +80,19 @@ public final class ArsKingdomSavedData extends SavedData {
         setDirty();
     }
 
+    public int colonyReserved(int colonyId) {
+        return colonyReserved.get(colonyId);
+    }
+
+    public void setColonyReserved(int colonyId, int source) {
+        if (source <= 0) {
+            colonyReserved.remove(colonyId);
+        } else {
+            colonyReserved.put(colonyId, source);
+        }
+        setDirty();
+    }
+
     /** The colony's Heart position, or null. */
     public net.minecraft.core.BlockPos heartPos(int colonyId) {
         return heartPos.containsKey(colonyId) ? net.minecraft.core.BlockPos.of(heartPos.get(colonyId)) : null;
@@ -103,6 +121,7 @@ public final class ArsKingdomSavedData extends SavedData {
     /** A deleted colony's store goes with it. */
     public void forgetColony(int colonyId) {
         colonySource.remove(colonyId);
+        colonyReserved.remove(colonyId);
         heartPos.remove(colonyId);
         setDirty();
     }
@@ -169,13 +188,16 @@ public final class ArsKingdomSavedData extends SavedData {
         CompoundTag store = new CompoundTag();
         colonySource.forEach((id, amount) -> store.putInt(Integer.toString(id), amount));
         tag.put("colony_source", store);
+        CompoundTag reserved = new CompoundTag();
+        colonyReserved.forEach((id, amount) -> reserved.putInt(Integer.toString(id), amount));
+        tag.put("colony_reserved", reserved);
         CompoundTag hearts = new CompoundTag();
         heartPos.forEach((id, pos) -> hearts.putLong(Integer.toString(id), pos));
         tag.put("heart_pos", hearts);
         return tag;
     }
 
-    private static ArsKingdomSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
+    public static ArsKingdomSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
         ArsKingdomSavedData data = new ArsKingdomSavedData();
         int[] ids = tag.getIntArray("colony_ids");
         int[] versions = tag.getIntArray("colony_versions");
@@ -192,6 +214,11 @@ public final class ArsKingdomSavedData extends SavedData {
         CompoundTag store = tag.getCompound("colony_source");
         for (String key : store.getAllKeys()) {
             data.colonySource.put(Integer.parseInt(key), store.getInt(key));
+        }
+        CompoundTag reserved = tag.getCompound("colony_reserved");
+        for (String key : reserved.getAllKeys()) {
+            int id = Integer.parseInt(key);
+            data.setColonySource(id, (int) Math.min(Integer.MAX_VALUE, (long) data.colonySource(id) + reserved.getInt(key)));
         }
         CompoundTag hearts = tag.getCompound("heart_pos");
         for (String key : hearts.getAllKeys()) {
