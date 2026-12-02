@@ -44,6 +44,16 @@ jobs:
       - name: GameTests
         run: ./gradlew runGameTestServer --no-configuration-cache
 
+      - name: Changelog for this version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          # The "## <version>" section of CHANGELOG.md, without its heading.
+          awk -v v="## $MOD_VERSION" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > build/release-changelog.md
+          if [ ! -s build/release-changelog.md ]; then
+            echo "::error::CHANGELOG.md has no '## $MOD_VERSION' section"
+            exit 1
+          fi
+
       - name: Publish to CurseForge and GitHub
         if: startsWith(github.ref, 'refs/tags/v')
         uses: Kir-Antipov/mc-publish@v3.3
@@ -53,6 +63,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           files: build/libs/ars_kingdom-*.jar
           name: Ars Kingdom ${{ env.MOD_VERSION }}
+          changelog-file: build/release-changelog.md
           version: ${{ env.MOD_VERSION }}
           loaders: neoforge
           game-versions: 1.21.1
