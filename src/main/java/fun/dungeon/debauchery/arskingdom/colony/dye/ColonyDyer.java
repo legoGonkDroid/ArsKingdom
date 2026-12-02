@@ -8,7 +8,11 @@ import fun.dungeon.debauchery.arskingdom.colony.dye.DyeDecider.Action;
 import fun.dungeon.debauchery.arskingdom.compat.ArsDecoBridge;
 import fun.dungeon.debauchery.arskingdom.compat.ArsDecoBridge.Category;
 import fun.dungeon.debauchery.arskingdom.compat.ArsLightBridge;
+import com.hollingsworth.arsnouveau.api.particle.timelines.LightTimeline;
+import com.hollingsworth.arsnouveau.client.particle.ParticleColor;
+import fun.dungeon.debauchery.arskingdom.style.KingdomStyles;
 import java.util.Optional;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.DyeColor;
@@ -31,7 +35,7 @@ public final class ColonyDyer {
         Optional<DyeColor> zone = colony == null ? Optional.empty() : ColonyDye.zoneDye(level, pos);
 
         Optional<DyeColor> lightDesired = colony != null && ColonyRules.dyesLights(colony) ? zone : Optional.empty();
-        processLightWith(level, pos, lightDesired, override, undye);
+        processLightWith(level, pos, lightDesired, override, undye, KingdomStyles.lightStyle(colony), colony != null);
 
         Optional<Category> category = ArsDecoBridge.category(level.getBlockState(pos).getBlock());
         if (category.isEmpty()) {
@@ -76,9 +80,30 @@ public final class ColonyDyer {
      */
     public static Action processLightWith(ServerLevel level, BlockPos pos, Optional<DyeColor> desired,
                                           boolean overrideCustomColors, boolean undyeOnLeave) {
+        return processLightWith(level, pos, desired, overrideCustomColors, undyeOnLeave, null);
+    }
+
+    /** As below, for a light inside the colony. */
+    public static Action processLightWith(ServerLevel level, BlockPos pos, Optional<DyeColor> desired,
+                                          boolean overrideCustomColors, boolean undyeOnLeave, @Nullable LightTimeline style) {
+        return processLightWith(level, pos, desired, overrideCustomColors, undyeOnLeave, style, true);
+    }
+
+    /**
+     * As above; {@code style}: the kingdom's light style, null while it keeps Ars's default look. It goes on the lights we color, and on
+     * the colony's lights still in Ars's default purple when the colony colors no lights (Dark Purple, or the rule off), in that purple.
+     * A light a player colored is left alone either way.
+     */
+    public static Action processLightWith(ServerLevel level, BlockPos pos, Optional<DyeColor> desired,
+                                          boolean overrideCustomColors, boolean undyeOnLeave, @Nullable LightTimeline style, boolean inColony) {
         AutoDyedData lights = AutoDyedData.lights(level);
         BlockEntity be = level.getBlockEntity(pos);
         Optional<DyeColor> recordedDye = lights.get(pos);
+        if (recordedDye.isEmpty() && inColony && be != null && ArsLightBridge.isLight(be)) {
+            // a light of ours whose record was dropped by the 0-channel bug (ArsLightBridge.lostDye): take it back
+            recordedDye = ArsLightBridge.lostDye(be);
+            recordedDye.ifPresent(dye -> lights.put(pos, dye));
+        }
         if (be == null || !ArsLightBridge.isLight(be)) {
             if (recordedDye.isPresent()) {
                 lights.remove(pos);
@@ -93,7 +118,11 @@ public final class ColonyDyer {
                 overrideCustomColors, undyeOnLeave);
         switch (action) {
             case APPLY -> {
-                ArsLightBridge.setDye(be, desired.get());
+                if (style != null) {
+                    ArsLightBridge.applyStyle(be, style, ArsDecoBridge.particleColor(desired.get()));
+                } else {
+                    ArsLightBridge.setDye(be, desired.get());
+                }
                 lights.put(pos, desired.get());
             }
             case CLEAR -> {
@@ -102,6 +131,19 @@ public final class ColonyDyer {
             }
             case FORGET -> lights.remove(pos);
             case NONE -> {
+                // Ours already, in the right color: the kingdom's style may still have changed.
+                if (style != null && desired.isPresent() && recordedDye.equals(desired)
+                        && !ArsLightBridge.hasStyle(be, style, ArsDecoBridge.particleColor(desired.get()))) {
+                    ArsLightBridge.applyStyle(be, style, ArsDecoBridge.particleColor(desired.get()));
+                    return Action.APPLY;
+                }
+                // The colony colors no lights, and this one is still Ars's purple: style it in that purple.
+                ParticleColor purple = ParticleColor.defaultParticleColor();
+                if (style != null && inColony && desired.isEmpty() && recordedDye.isEmpty() && ArsLightBridge.color(be).isEmpty()
+                        && !ArsLightBridge.hasStyle(be, style, purple)) {
+                    ArsLightBridge.applyStyle(be, style, purple);
+                    return Action.APPLY;
+                }
             }
         }
         return action;

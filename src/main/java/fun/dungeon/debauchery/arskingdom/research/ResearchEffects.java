@@ -1,5 +1,8 @@
 package fun.dungeon.debauchery.arskingdom.research;
 
+import java.util.Map;
+import java.util.HashMap;
+import fun.dungeon.debauchery.arskingdom.colony.ColonyKey;
 import com.hollingsworth.arsnouveau.api.event.ManaRegenCalcEvent;
 import com.hollingsworth.arsnouveau.api.event.MaxManaCalcEvent;
 import com.minecolonies.api.colony.IColony;
@@ -8,7 +11,6 @@ import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
 import fun.dungeon.debauchery.arskingdom.colony.ColonyLookup;
 import fun.dungeon.debauchery.arskingdom.colony.dye.ColonyDyeSweeps;
 import fun.dungeon.debauchery.arskingdom.job.JobBattlemage;
-import it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
@@ -27,7 +29,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  */
 public final class ResearchEffects {
     private static final int HERALDRY_POLL_TICKS = 100;
-    private static final Int2BooleanOpenHashMap HERALDRY_SEEN = new Int2BooleanOpenHashMap();
+    private static final Map<ColonyKey, Boolean> HERALDRY_SEEN = new HashMap<>();
 
     private ResearchEffects() {
     }
@@ -84,9 +86,8 @@ public final class ResearchEffects {
         }
         for (IColony colony : IColonyManager.getInstance().getAllColonies()) {
             boolean now = ArcanaResearch.heraldry(colony);
-            boolean known = HERALDRY_SEEN.containsKey(colony.getID());
-            boolean before = HERALDRY_SEEN.put(colony.getID(), now);
-            if (known && before != now) {
+            Boolean before = HERALDRY_SEEN.put(ColonyKey.of(colony), now);
+            if (before != null && before != now) {
                 ColonyDyeSweeps.rulesChanged(colony);
             }
         }

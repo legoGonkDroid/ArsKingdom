@@ -4,11 +4,14 @@
   "package": "fun.dungeon.debauchery.arskingdom.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "ArsNouveauAPIMixin",
+    "BuildingStatisticsModuleMixin",
     "EntityFollowProjectileMixin",
     "RitualBrazierTileMixin"
   ],
   "client": [
-    "CitizenArmorLayerMixin"
+    "CitizenArmorLayerMixin",
+    "PropWidgetListAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

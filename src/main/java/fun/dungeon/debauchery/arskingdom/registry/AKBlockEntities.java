@@ -31,6 +31,13 @@ public final class AKBlockEntities {
                     .of(fun.dungeon.debauchery.arskingdom.heart.HeartTile::new, AKBlocks.HEART.get())
                     .build(null));
 
+    /** The Kingdom Source Jar's block entity. */
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<fun.dungeon.debauchery.arskingdom.heart.KingdomJarTile>> KINGDOM_JAR =
+            BLOCK_ENTITIES.register("kingdom_source_jar", () -> BlockEntityType.Builder
+                    .of(fun.dungeon.debauchery.arskingdom.heart.KingdomJarTile::new, AKBlocks.KINGDOM_JAR.get())
+                    .build(null));
+
     private static Block[] hutBlocks() {
         List<Block> blocks = new ArrayList<>();
         blocks.add(AKBlocks.SOURCE_SANCTUM.get());
@@ -51,6 +58,8 @@ public final class AKBlockEntities {
         // Ars finds source through this capability: without it relays, sourcelinks and machines wouldn't see the Heart.
         event.registerBlockEntity(com.hollingsworth.arsnouveau.setup.registry.CapabilityRegistry.SOURCE_CAPABILITY, HEART.get(),
                 (heart, side) -> heart.getSourceStorage());
+        event.registerBlockEntity(com.hollingsworth.arsnouveau.setup.registry.CapabilityRegistry.SOURCE_CAPABILITY, KINGDOM_JAR.get(),
+                (jar, side) -> jar.getSourceStorage());
     }
 
     private AKBlockEntities() {

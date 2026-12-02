@@ -1,5 +1,7 @@
 package fun.dungeon.debauchery.arskingdom.colony;
 
+import java.util.Map;
+import java.util.HashMap;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.buildings.modules.settings.ISettingKey;
@@ -7,7 +9,6 @@ import com.minecolonies.core.colony.buildings.modules.settings.BoolSetting;
 import com.minecolonies.core.colony.buildings.modules.settings.SettingKey;
 import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 import fun.dungeon.debauchery.arskingdom.building.BuildingMageTower;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -40,7 +41,7 @@ public final class BuildingColors {
     }
 
     private static final List<Entry> ENTRIES = new ArrayList<>();
-    private static final Int2ObjectOpenHashMap<List<Zone>> MEMO = new Int2ObjectOpenHashMap<>();
+    private static final Map<ColonyKey, List<Zone>> MEMO = new HashMap<>();
 
     /** Mage Towers: each school's tower in its school's color. */
     public static final Entry MAGE_TOWERS = register(ArsKingdom.id("mage_towers"),
@@ -86,7 +87,7 @@ public final class BuildingColors {
         if (colony == null) {
             return Optional.empty();
         }
-        return pick(MEMO.computeIfAbsent(colony.getID(), id -> zones(colony)), pos);
+        return pick(MEMO.computeIfAbsent(ColonyKey.of(colony), k -> zones(colony)), pos);
     }
 
     /** The zone containing {@code pos}; when zones nest, the smallest one wins. */

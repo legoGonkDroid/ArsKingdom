@@ -22,6 +22,10 @@ public final class AKBlocks {
     public static final DeferredBlock<fun.dungeon.debauchery.arskingdom.heart.HeartBlock> HEART =
             BLOCKS.register(fun.dungeon.debauchery.arskingdom.heart.HeartBlock.ID, fun.dungeon.debauchery.arskingdom.heart.HeartBlock::new);
 
+    /** The Kingdom Source Jar: a jar opening on a colony's Heart store from anywhere. */
+    public static final DeferredBlock<fun.dungeon.debauchery.arskingdom.heart.KingdomJarBlock> KINGDOM_JAR =
+            BLOCKS.register(fun.dungeon.debauchery.arskingdom.heart.KingdomJarBlock.ID, fun.dungeon.debauchery.arskingdom.heart.KingdomJarBlock::new);
+
     public static final DeferredBlock<BlockHutImbuementHall> IMBUEMENT_HALL =
             BLOCKS.register(BlockHutImbuementHall.HUT_NAME, BlockHutImbuementHall::new);
 

@@ -3,6 +3,7 @@ package fun.dungeon.debauchery.arskingdom.heart;
 import com.minecolonies.api.IMinecoloniesAPI;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
+import com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent;
 import com.minecolonies.api.eventbus.events.colony.ColonyDeletedModEvent;
 import fun.dungeon.debauchery.arskingdom.building.BuildingSourceSanctum;
 import fun.dungeon.debauchery.arskingdom.colony.ColonyLookup;
@@ -128,9 +129,18 @@ public final class HeartEvents {
         }
     }
 
-    /** Subscribes to MineColonies' bus: a deleted colony's store goes with it. Call once from common setup. */
+    /**
+     * Subscribes to MineColonies' bus: a deleted colony's store goes with it, and a new colony starts empty. Ids are reused, so one lost
+     * without being deleted (a save that no longer loads) would otherwise leave its Heart and source to the next colony founded.
+     * Restoring a backup doesn't post the created event. Call once from common setup.
+     */
     public static void subscribeMineColonies() {
         IMinecoloniesAPI.getInstance().getEventBus().subscribe(ColonyDeletedModEvent.class, e -> {
+            if (e.getColony().getWorld() instanceof ServerLevel level) {
+                ArsKingdomSavedData.get(level).forgetColony(e.getColony().getID());
+            }
+        });
+        IMinecoloniesAPI.getInstance().getEventBus().subscribe(ColonyCreatedModEvent.class, e -> {
             if (e.getColony().getWorld() instanceof ServerLevel level) {
                 ArsKingdomSavedData.get(level).forgetColony(e.getColony().getID());
             }

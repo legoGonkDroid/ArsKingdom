@@ -1,5 +1,7 @@
 package fun.dungeon.debauchery.arskingdom.colony;
 
+import java.util.Map;
+import java.util.HashMap;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.buildings.modules.settings.ISettingKey;
@@ -8,7 +10,6 @@ import fun.dungeon.debauchery.arskingdom.building.BuildingSourceSanctum;
 import fun.dungeon.debauchery.arskingdom.building.modules.RulesSettingsModule;
 import fun.dungeon.debauchery.arskingdom.compat.ArsDecoBridge.Category;
 import fun.dungeon.debauchery.arskingdom.config.AKConfig;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.Optional;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -19,7 +20,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * colony (or no colony) uses the server config. Lookups are memoized per colony for one server tick.
  */
 public final class ColonyRules {
-    private static final Int2ObjectOpenHashMap<Optional<RulesSettingsModule>> MEMO = new Int2ObjectOpenHashMap<>();
+    private static final Map<ColonyKey, Optional<RulesSettingsModule>> MEMO = new HashMap<>();
 
     private ColonyRules() {
     }
@@ -29,7 +30,7 @@ public final class ColonyRules {
         if (colony == null) {
             return Optional.empty();
         }
-        return MEMO.computeIfAbsent(colony.getID(), id -> {
+        return MEMO.computeIfAbsent(ColonyKey.of(colony), k -> {
             IBuilding sanctum = colony.getServerBuildingManager().getFirstBuildingMatching(
                     b -> b instanceof BuildingSourceSanctum && b.getBuildingLevel() > 0);
             return sanctum == null ? Optional.empty() : Optional.ofNullable(sanctum.getModule(RulesSettingsModule.class));

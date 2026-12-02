@@ -1,5 +1,7 @@
 package fun.dungeon.debauchery.arskingdom.gametest;
 
+import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageSpellGuard;
+import fun.dungeon.debauchery.arskingdom.ai.BattlemageCombatAI;
 import com.hollingsworth.arsnouveau.api.spell.SpellContext;
 import com.hollingsworth.arsnouveau.api.spell.SpellResolver;
 import com.minecolonies.api.colony.ICitizenData;
@@ -83,6 +85,28 @@ public final class BattlemageSoldierTests {
             raider.discard();
             helper.assertTrue(dead, "the raider survived 60 hits, " + what);
             helper.assertTrue(last != null && last.getEntity() == citizen, "the hit should be the battlemage's, " + what);
+        });
+        helper.succeed();
+    }
+
+    /**
+     * A friendly player hurt by a mob is no target (MineColonies' Druid rule, copied once, made battlemages lock onto colony members:
+     * each cast renewed the player's "hurt by a mob" time); a raider is, and a battlemage never attacks a friend.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200)
+    public static void friendsAreNoTargets(GameTestHelper helper) {
+        var level = helper.getLevel();
+        withBattlemages(helper, "ak_friends_test", (colony, mage) -> {
+            AbstractEntityCitizen citizen = mage.getEntity().orElseThrow();
+            var owner = FakePlayerFactory.getMinecraft(level);
+            var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+            owner.setLastHurtByMob(zombie);
+            owner.tickCount = owner.getLastHurtByMobTimestamp() + 20;
+            helper.assertTrue(!BattlemageCombatAI.isEnemy(citizen, owner), "a colony member hurt by a mob must not be a target");
+            helper.assertTrue(BattlemageSpellGuard.isFriendly(citizen, owner), "the colony's owner is a friend");
+            AbstractEntityMinecoloniesRaider raider = ModEntities.BARBARIAN.create(level);
+            raider.setColony(colony);
+            helper.assertTrue(BattlemageCombatAI.isEnemy(citizen, raider), "a raider must be a target");
         });
         helper.succeed();
     }

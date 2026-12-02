@@ -1,12 +1,13 @@
 package fun.dungeon.debauchery.arskingdom.source;
 
+import java.util.HashMap;
+import fun.dungeon.debauchery.arskingdom.colony.ColonyKey;
 import com.minecolonies.api.colony.ICitizenData;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.interactionhandling.ChatPriority;
 import com.minecolonies.api.entity.citizen.VisibleCitizenStatus;
 import com.minecolonies.core.colony.interactionhandling.StandardInteraction;
 import fun.dungeon.debauchery.arskingdom.config.AKConfig;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -36,13 +37,13 @@ public final class SourceDraw {
     private record Entry(int amount, long since, long lastPoll) {
     }
 
-    private static final Int2ObjectOpenHashMap<LinkedHashMap<Integer, Entry>> QUEUES = new Int2ObjectOpenHashMap<>();
+    private static final Map<ColonyKey, LinkedHashMap<Integer, Entry>> QUEUES = new HashMap<>();
 
     private SourceDraw() {
     }
 
     private static LinkedHashMap<Integer, Entry> queue(IColony colony) {
-        return QUEUES.computeIfAbsent(colony.getID(), id -> new LinkedHashMap<>());
+        return QUEUES.computeIfAbsent(ColonyKey.of(colony), k -> new LinkedHashMap<>());
     }
 
     /** Drops stale entries: not polled for {@link #STALE_TICKS}, or the citizen is gone or jobless. */
@@ -97,14 +98,14 @@ public final class SourceDraw {
 
     /** Leaves the queue (the craft was dropped). */
     public static void cancel(IColony colony, int citizenId) {
-        LinkedHashMap<Integer, Entry> queue = QUEUES.get(colony.getID());
+        LinkedHashMap<Integer, Entry> queue = QUEUES.get(ColonyKey.of(colony));
         if (queue != null) {
             queue.remove(citizenId);
         }
     }
 
     public static int queueLength(IColony colony) {
-        LinkedHashMap<Integer, Entry> queue = QUEUES.get(colony.getID());
+        LinkedHashMap<Integer, Entry> queue = QUEUES.get(ColonyKey.of(colony));
         if (queue == null) {
             return 0;
         }
@@ -123,8 +124,15 @@ public final class SourceDraw {
     public static final String NO_HEART_KEY = "com.ars_kingdom.interaction.source.noheart";
     public static final String TOO_BIG_KEY = "com.ars_kingdom.interaction.source.toobig";
 
+    /** A citizen of a colony. */
+    private record CitizenKey(ColonyKey colony, int citizen) {
+        static CitizenKey of(ICitizenData citizen) {
+            return new CitizenKey(ColonyKey.of(citizen.getColony()), citizen.getId());
+        }
+    }
+
     /** Per citizen, the blocking message it currently has (for the interaction validators); absent once granted. */
-    private static final Int2ObjectOpenHashMap<Status> BLOCKED = new Int2ObjectOpenHashMap<>();
+    private static final Map<CitizenKey, Status> BLOCKED = new HashMap<>();
 
     /**
      * Shows a draw's outcome on the citizen: the "Needs source" status while waiting, and a BLOCKING message straight
@@ -132,7 +140,7 @@ public final class SourceDraw {
      * clears both.
      */
     public static void show(ICitizenData citizen, Result result) {
-        int id = citizen.getId() + citizen.getColony().getID() * 100_000;
+        CitizenKey id = CitizenKey.of(citizen);
         switch (result.status()) {
             case GRANTED -> {
                 BLOCKED.remove(id);
@@ -163,6 +171,6 @@ public final class SourceDraw {
 
     /** Whether the citizen's message for {@code status} still stands (interaction validators). */
     public static boolean isBlocked(ICitizenData citizen, Status status) {
-        return BLOCKED.get(citizen.getId() + citizen.getColony().getID() * 100_000) == status;
+        return BLOCKED.get(CitizenKey.of(citizen)) == status;
     }
 }

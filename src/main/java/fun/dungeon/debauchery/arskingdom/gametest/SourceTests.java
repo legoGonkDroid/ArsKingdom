@@ -3,14 +3,17 @@ package fun.dungeon.debauchery.arskingdom.gametest;
 import com.hollingsworth.arsnouveau.common.block.tile.SourceJarTile;
 import com.hollingsworth.arsnouveau.common.capability.SourceStorage;
 import com.hollingsworth.arsnouveau.setup.registry.CapabilityRegistry;
+import com.minecolonies.api.IMinecoloniesAPI;
 import com.minecolonies.api.colony.ICitizenData;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.buildings.modules.IAssignsJob;
+import com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 import fun.dungeon.debauchery.arskingdom.compat.ArsDecoBridge;
+import fun.dungeon.debauchery.arskingdom.data.ArsKingdomSavedData;
 import fun.dungeon.debauchery.arskingdom.heart.HeartEvents;
 import fun.dungeon.debauchery.arskingdom.heart.HeartTile;
 import fun.dungeon.debauchery.arskingdom.registry.AKBlocks;
@@ -45,6 +48,8 @@ public final class SourceTests {
         IColony colony = IColonyManager.getInstance().createColony(level, helper.absolutePos(new BlockPos(1, 1, 1)),
                 FakePlayerFactory.getMinecraft(level), name, "Ars Kingdom (Archwood Collective)");
         helper.assertTrue(colony != null, "colony not created");
+        // The test world outlives a run, and MineColonies reuses the id of a colony that failed to load: start clean.
+        ArsKingdomSavedData.get(level).forgetColony(colony.getID());
         return colony;
     }
 
@@ -182,6 +187,24 @@ public final class SourceTests {
         helper.succeed();
     }
 
+    /** A founded colony doesn't inherit what a lost colony with its id left behind. */
+    @GameTest(template = EMPTY)
+    public static void newColonyStartsEmpty(GameTestHelper helper) {
+        IColony colony = colony(helper, "ak_founded_test");
+        try {
+            ArsKingdomSavedData data = ArsKingdomSavedData.get(helper.getLevel());
+            data.setHeartPos(colony.getID(), new BlockPos(1, 2, 3));
+            data.setColonySource(colony.getID(), 5000);
+            data.setColonyReserved(colony.getID(), 700);
+            IMinecoloniesAPI.getInstance().getEventBus().post(new ColonyCreatedModEvent(colony));
+            helper.assertTrue(!ColonySourceStore.hasHeart(colony) && ColonySourceStore.amount(colony) == 0
+                    && ColonySourceStore.reserved(colony) == 0, "no Heart, source or reserve");
+        } finally {
+            IColonyManager.getInstance().deleteColonyByWorld(colony.getID(), false, helper.getLevel());
+        }
+        helper.succeed();
+    }
+
     /** The Ars Deco canary: the Heart is a dye target (a machine, on the relay textures) and takes a dye. */
     @GameTest(template = EMPTY)
     public static void heartIsArsDecoTarget(GameTestHelper helper) {
@@ -197,7 +220,7 @@ public final class SourceTests {
     }
 
     /** A full Heart overflows 1,000 at a time into each jar of the colony in turn, wherever it stands. */
-    @GameTest(template = EMPTY, timeoutTicks = 200)
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "overflow")     // alone: a neighbouring test's colony would own the land
     public static void overflowRoundRobin(GameTestHelper helper) {
         var level = helper.getLevel();
         var jarBlock = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("ars_nouveau", "source_jar"));

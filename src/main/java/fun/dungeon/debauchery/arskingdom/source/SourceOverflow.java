@@ -1,12 +1,14 @@
 package fun.dungeon.debauchery.arskingdom.source;
 
+import java.util.Map;
+import java.util.HashMap;
+import fun.dungeon.debauchery.arskingdom.colony.ColonyKey;
 import com.hollingsworth.arsnouveau.common.block.tile.CreativeSourceJarTile;
 import com.hollingsworth.arsnouveau.common.block.tile.SourceJarTile;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import fun.dungeon.debauchery.arskingdom.config.AKConfig;
 import fun.dungeon.debauchery.arskingdom.heart.HeartTile;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -23,7 +25,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
  */
 public final class SourceOverflow {
     /** Turns, by colony id. In memory: after a restart the first jar is up again. */
-    private static final Int2ObjectOpenHashMap<OverflowAlgorithm.Turn> TURNS = new Int2ObjectOpenHashMap<>();
+    private static final Map<ColonyKey, OverflowAlgorithm.Turn> TURNS = new HashMap<>();
 
     private record TileJar(SourceJarTile tile) implements OverflowAlgorithm.Jar {
         @Override
@@ -62,7 +64,7 @@ public final class SourceOverflow {
 
     /** Whether the Heart or (if overflow is on) any jar has room. */
     public static boolean hasRoom(IColony colony) {
-        return ColonySourceStore.amount(colony) < ColonySourceStore.capacity(colony)
+        return ColonySourceStore.room(colony) > 0
                 || AKConfig.OVERFLOW_ALGORITHM.get() != OverflowAlgorithm.NONE && jars(colony).stream().anyMatch(j -> j.room() > 0);
     }
 
@@ -72,7 +74,7 @@ public final class SourceOverflow {
         if (amount <= 0 || algorithm == OverflowAlgorithm.NONE) {
             return 0;
         }
-        return algorithm.distribute(TURNS.computeIfAbsent(colony.getID(), id -> new OverflowAlgorithm.Turn()), jars,
+        return algorithm.distribute(TURNS.computeIfAbsent(ColonyKey.of(colony), k -> new OverflowAlgorithm.Turn()), jars,
                 amount, AKConfig.OVERFLOW_PER_JAR.get());
     }
 
