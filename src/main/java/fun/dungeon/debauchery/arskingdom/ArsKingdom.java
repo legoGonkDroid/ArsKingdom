@@ -59,6 +59,8 @@ public final class ArsKingdom {
         fun.dungeon.debauchery.arskingdom.registry.AKHeartGlyphs.GLYPHS.register(modBus);
         fun.dungeon.debauchery.arskingdom.registry.AKEntities.ENTITIES.register(modBus);
         fun.dungeon.debauchery.arskingdom.registry.AKSounds.SOUNDS.register(modBus);
+        fun.dungeon.debauchery.arskingdom.style.HeartTimelines.TIMELINES.register(modBus);
+        fun.dungeon.debauchery.arskingdom.style.HeartSpellSounds.init();
         AKItems.ITEMS.register(modBus);
         AKItems.TABS.register(modBus);
         AKBlockEntities.BLOCK_ENTITIES.register(modBus);
@@ -70,6 +72,8 @@ public final class ArsKingdom {
         SourceStatus.init();
         BuildingColors.init();
         com.hollingsworth.arsnouveau.api.registry.GlyphRegistry.registerSpell(fun.dungeon.debauchery.arskingdom.orb.spell.MethodHeartBeam.INSTANCE);
+        com.hollingsworth.arsnouveau.api.registry.GlyphRegistry.registerSpell(fun.dungeon.debauchery.arskingdom.orb.spell.MethodHeartSword.INSTANCE);
+        com.hollingsworth.arsnouveau.api.registry.GlyphRegistry.registerSpell(fun.dungeon.debauchery.arskingdom.orb.spell.MethodHeartRain.INSTANCE);
         com.hollingsworth.arsnouveau.api.registry.GlyphRegistry.registerSpell(fun.dungeon.debauchery.arskingdom.orb.spell.AugmentCharge.INSTANCE);
         modBus.addListener(ArsKingdom::onConfig);
         modBus.addListener(ArsKingdom::onConfigReload);
@@ -79,6 +83,7 @@ public final class ArsKingdom {
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
             modBus.addListener(fun.dungeon.debauchery.arskingdom.client.HeartRendering::registerRenderers);
             fun.dungeon.debauchery.arskingdom.client.orb.OrbClient.init(modBus);
+            NeoForge.EVENT_BUS.register(fun.dungeon.debauchery.arskingdom.client.SourceArcs.class);
         }
 
         NeoForge.EVENT_BUS.register(ColonyLookup.class);
@@ -89,6 +94,7 @@ public final class ArsKingdom {
         NeoForge.EVENT_BUS.register(DyeSweepQueue.class);
         NeoForge.EVENT_BUS.register(ColonyDyeSweeps.class);
         NeoForge.EVENT_BUS.register(BattlemageUpkeep.class);
+        NeoForge.EVENT_BUS.register(fun.dungeon.debauchery.arskingdom.style.KingdomStyles.class);
         NeoForge.EVENT_BUS.register(SchoolSpells.class);
         NeoForge.EVENT_BUS.register(BattlemageSpellGuard.class);
         NeoForge.EVENT_BUS.register(CraftingSourceCosts.class);
@@ -96,6 +102,7 @@ public final class ArsKingdom {
         NeoForge.EVENT_BUS.register(ApparatusRecipeImporter.class);
         NeoForge.EVENT_BUS.register(fun.dungeon.debauchery.arskingdom.heart.HeartEvents.class);
         NeoForge.EVENT_BUS.register(fun.dungeon.debauchery.arskingdom.source.HeartSync.class);
+        NeoForge.EVENT_BUS.register(fun.dungeon.debauchery.arskingdom.source.WorkTithe.class);
         NeoForge.EVENT_BUS.register(fun.dungeon.debauchery.arskingdom.orb.OrbCasting.class);
         NeoForge.EVENT_BUS.register(fun.dungeon.debauchery.arskingdom.orb.beam.BeamCasts.class);
         NeoForge.EVENT_BUS.register(fun.dungeon.debauchery.arskingdom.research.ResearchEffects.class);
@@ -104,7 +111,11 @@ public final class ArsKingdom {
     private static void onCommonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(ColonyDyeSweeps::subscribeMineColonies);
         event.enqueueWork(AKJobs::registerCitizenSounds);
-        event.enqueueWork(fun.dungeon.debauchery.arskingdom.orb.spell.MethodHeartBeam::addAddonAugments);
+        event.enqueueWork(() -> {
+            fun.dungeon.debauchery.arskingdom.orb.spell.MethodHeartBeam.INSTANCE.addAddonAugments();
+            fun.dungeon.debauchery.arskingdom.orb.spell.MethodHeartSword.INSTANCE.addAddonAugments();
+            fun.dungeon.debauchery.arskingdom.orb.spell.MethodHeartRain.INSTANCE.addAddonAugments();
+        });
         event.enqueueWork(fun.dungeon.debauchery.arskingdom.heart.HeartEvents::subscribeMineColonies);
         // The Heart dyes like a source relay: Ars Deco's 16 relay textures (M3a).
         event.enqueueWork(() -> fun.dungeon.debauchery.arskingdom.compat.ArsDecoBridge.registerTarget(

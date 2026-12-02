@@ -5,7 +5,12 @@ import com.hollingsworth.arsnouveau.api.util.DamageUtil;
 import com.hollingsworth.arsnouveau.setup.registry.DamageTypesRegistry;
 import com.minecolonies.api.colony.IColony;
 import fun.dungeon.debauchery.arskingdom.config.AKConfig;
+import fun.dungeon.debauchery.arskingdom.orb.HeartBlockBreaker;
 import fun.dungeon.debauchery.arskingdom.orb.glyph.ActiveHeartSpell;
+import fun.dungeon.debauchery.arskingdom.style.HeartBeamTimeline;
+import fun.dungeon.debauchery.arskingdom.style.HeartLook;
+import fun.dungeon.debauchery.arskingdom.style.HeartTimelines;
+import fun.dungeon.debauchery.arskingdom.style.KingdomStyles;
 import java.util.function.Supplier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,6 +29,8 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class BeamSpell implements ActiveHeartSpell {
     private static final int HIT_INTERVAL = 10;
+    private static final int TRAIL_INTERVAL = 4;
+    private static final int MAX_TRAIL_POINTS = 16;
 
     private final ServerPlayer caster;
     private final @Nullable IColony colony;
@@ -33,6 +40,7 @@ public final class BeamSpell implements ActiveHeartSpell {
     private final Supplier<@Nullable Entity> focus;
     private final @Nullable SpellResolver resolver;
     private final BeamBlocks blocks;
+    private final HeartLook<HeartBeamTimeline> look;
     private int age;
 
     public BeamSpell(ServerPlayer caster, @Nullable IColony colony, Vec3 origin, BeamStats stats, Supplier<@Nullable Entity> focus,
@@ -44,7 +52,9 @@ public final class BeamSpell implements ActiveHeartSpell {
         this.stats = stats;
         this.focus = focus;
         this.resolver = resolver;
-        this.blocks = new BeamBlocks(level, caster, colony, BeamBlocks.Rules.of(stats));
+        this.blocks = new BeamBlocks(level, caster, colony, HeartBlockBreaker.Rules.of(stats.breaksBlocks(), stats.hardness()));
+        this.look = HeartLook.of(HeartTimelines.BEAM.get(), colony != null ? colony : KingdomStyles.kingdomOf(caster), resolver, stats.tier());
+        look.fire(level, origin, 1F);
     }
 
     @Override
@@ -57,6 +67,12 @@ public final class BeamSpell implements ActiveHeartSpell {
         if (age % HIT_INTERVAL == 0) {
             hit(origin.add(look.scale(length)));
         }
+        if (age % TRAIL_INTERVAL == 0 && this.look.hasTrail()) {
+            int points = (int) Math.min(MAX_TRAIL_POINTS, Math.max(1, length / 3));
+            for (int i = 1; i <= points; i++) {
+                this.look.trail(level, origin.add(look.scale(length * i / points)));
+            }
+        }
         return ++age < stats.ticks();
     }
 
@@ -68,12 +84,16 @@ public final class BeamSpell implements ActiveHeartSpell {
                 continue;
             }
             target.hurt(source, (float) stats.damage());
+            look.impact(level, target.getBoundingBox().getCenter());
             if (resolver != null && target.isAlive()) {
                 target.invulnerableTime = 0;                     // or the beam's own hit would swallow the spell's damage
                 resolve(new EntityHitResult(target, target.getBoundingBox().getCenter()));
             }
         }
         BlockHitResult block = blocks.end();
+        if (block != null) {
+            look.impact(level, block.getLocation());
+        }
         if (resolver != null && block != null) {
             resolve(block);
         }

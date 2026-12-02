@@ -1,5 +1,6 @@
 package fun.dungeon.debauchery.arskingdom.ai;
 
+import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
 import com.minecolonies.api.util.constant.StatisticsConstants;
 import com.minecolonies.core.colony.buildings.modules.BuildingModules;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -8,7 +9,6 @@ import com.hollingsworth.arsnouveau.api.spell.SpellContext;
 import com.hollingsworth.arsnouveau.api.spell.SpellResolver;
 import com.hollingsworth.arsnouveau.api.particle.PropertyParticleOptions;
 import com.minecolonies.api.entity.ai.combat.CombatAIStates;
-import com.minecolonies.api.entity.ai.combat.threat.IThreatTableEntity;
 import com.minecolonies.api.entity.ai.statemachine.tickratestatemachine.ITickRateStateMachine;
 import com.minecolonies.api.entity.ai.statemachine.tickratestatemachine.TickingTransition;
 import com.minecolonies.api.entity.citizen.Skill;
@@ -30,6 +30,7 @@ import com.minecolonies.core.entity.pathfinding.pathresults.PathResult;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageCaster;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageEquipment;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageGear;
+import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageSpellGuard;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageTuning;
 import fun.dungeon.debauchery.arskingdom.battlemage.BattlemageUpkeep;
 import com.minecolonies.api.entity.ai.statemachine.states.IState;
@@ -44,7 +45,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -169,6 +169,9 @@ public class BattlemageCombatAI extends AttackMoveAI<EntityCitizen> {
 
     @Override
     protected void doAttack(LivingEntity target) {
+        if (BattlemageSpellGuard.isFriendly(user, target)) {
+            return;                                          // never at a friend, not even with the fallback bolt
+        }
         Action action = chooseAction(user.getHealth(), user.getMaxHealth(), job.getStoredMana(), attackCost(),
                 SchoolSpells.healCost(tier()), BattlemageTuning.healBelow());
         if (action == Action.HEAL) {
@@ -186,7 +189,7 @@ public class BattlemageCombatAI extends AttackMoveAI<EntityCitizen> {
         }
         faceTarget(target);
         user.swing(InteractionHand.MAIN_HAND);
-        Spell spell = SchoolSpells.get(school(), tier());
+        Spell spell = SchoolSpells.get(school(), tier(), job.getColony());
         boolean cast = false;
         if (!spell.isEmpty()) {
             SpellContext context = new SpellContext(user.level(), spell, user, new BattlemageCaster(user, job), user.getMainHandItem());
@@ -203,7 +206,7 @@ public class BattlemageCombatAI extends AttackMoveAI<EntityCitizen> {
     private void castHeal() {
         user.swing(InteractionHand.MAIN_HAND);
         int tier = tier();
-        Spell heal = SchoolSpells.heal(tier);
+        Spell heal = SchoolSpells.heal(tier, school(), job.getColony());
         boolean cast = false;
         if (!heal.isEmpty()) {
             SpellContext context = new SpellContext(user.level(), heal, user, new BattlemageCaster(user, job), user.getMainHandItem());
@@ -316,12 +319,17 @@ public class BattlemageCombatAI extends AttackMoveAI<EntityCitizen> {
         return 1.0 + Math.min(adjust, 0.3);
     }
 
+    /**
+     * Enemies only, as MineColonies' ranged guards: monsters, hostile players and attacking guards. Not the Druid's extra rules (players
+     * hurt by a mob, anything with a threat target): the Druid buffs those friends, a battlemage would only attack them.
+     */
     @Override
     protected boolean isAttackableTarget(LivingEntity entity) {
-        return AbstractEntityAIGuard.isAttackableTarget(user, entity)
-                || entity instanceof IThreatTableEntity threat && threat.getThreatTable().getTarget() != null
-                || entity instanceof Player && entity.getLastHurtByMobTimestamp() != 0 && entity.tickCount > entity.getLastHurtByMobTimestamp()
-                        && entity.tickCount - entity.getLastHurtByMobTimestamp() < 600;
+        return isEnemy(user, entity);
+    }
+
+    public static boolean isEnemy(AbstractEntityCitizen battlemage, LivingEntity entity) {
+        return AbstractEntityAIGuard.isAttackableTarget(battlemage, entity);
     }
 
     @Override

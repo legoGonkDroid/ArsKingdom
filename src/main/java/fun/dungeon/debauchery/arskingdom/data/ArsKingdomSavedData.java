@@ -35,6 +35,8 @@ public final class ArsKingdomSavedData extends SavedData {
      */
     private final Int2IntOpenHashMap colonyReserved = new Int2IntOpenHashMap();
     private final it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap heartPos = new it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap();
+    /** Each colony's {@code KingdomStyle}, as saved. */
+    private final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<CompoundTag> colonyStyles = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
     private int configHash;
 
     private ArsKingdomSavedData() {
@@ -118,8 +120,20 @@ public final class ArsKingdomSavedData extends SavedData {
         return 0;
     }
 
-    /** A deleted colony's store goes with it. */
+    // ---- kingdom style (encoded; decoded and cached by KingdomStyles) ------------------------------------------------------
+
+    public @org.jetbrains.annotations.Nullable CompoundTag colonyStyle(int colonyId) {
+        return colonyStyles.get(colonyId);
+    }
+
+    public void setColonyStyle(int colonyId, CompoundTag style) {
+        colonyStyles.put(colonyId, style);
+        setDirty();
+    }
+
+    /** A deleted colony's store and style go with it. */
     public void forgetColony(int colonyId) {
+        colonyStyles.remove(colonyId);
         colonySource.remove(colonyId);
         colonyReserved.remove(colonyId);
         heartPos.remove(colonyId);
@@ -194,6 +208,9 @@ public final class ArsKingdomSavedData extends SavedData {
         CompoundTag hearts = new CompoundTag();
         heartPos.forEach((id, pos) -> hearts.putLong(Integer.toString(id), pos));
         tag.put("heart_pos", hearts);
+        CompoundTag styles = new CompoundTag();
+        colonyStyles.forEach((id, style) -> styles.put(Integer.toString(id), style.copy()));
+        tag.put("colony_style", styles);
         return tag;
     }
 
@@ -223,6 +240,10 @@ public final class ArsKingdomSavedData extends SavedData {
         CompoundTag hearts = tag.getCompound("heart_pos");
         for (String key : hearts.getAllKeys()) {
             data.heartPos.put(Integer.parseInt(key), hearts.getLong(key));
+        }
+        CompoundTag styles = tag.getCompound("colony_style");
+        for (String key : styles.getAllKeys()) {
+            data.colonyStyles.put(Integer.parseInt(key), styles.getCompound(key));
         }
         return data;
     }

@@ -1,0 +1,11 @@
+<window xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/ldtteam/BlockUI/version/main/src/main/resources/assets/blockui/gui/block_ui.xsd"
+    size="190 244">
+    <image source="minecolonies:textures/gui/builderhut/builder_paper.png" size="190 244"/>
+    <text id="title" size="150 11" pos="20 14" label="$(com.ars_kingdom.gui.style)" color="black" textalign="MIDDLE"/>
+    <text id="about" size="160 60" pos="15 34" color="black" wrap="true" label="$(com.ars_kingdom.gui.style.about)"/>
+    <text id="colors" size="160 36" pos="15 98" color="black" wrap="true" label="$(com.ars_kingdom.gui.style.colors)"/>
+    <text id="changed" size="160 12" pos="15 138" color="black" wrap="true"/>
+    <button id="editSpells" pos="30 160" size="129 17" source="minecolonies:textures/gui/builderhut/builder_button_medium_large.png" label="$(com.ars_kingdom.gui.style.edit_spells)" color="black"/>
+    <button id="editCircle" pos="30 182" size="129 17" source="minecolonies:textures/gui/builderhut/builder_button_medium_large.png" label="$(com.ars_kingdom.gui.style.edit_circle)" color="black"/>
+    <text id="readonly" size="160 24" pos="15 206" color="black" wrap="true" label="$(com.ars_kingdom.gui.style.readonly)"/>
+</window>

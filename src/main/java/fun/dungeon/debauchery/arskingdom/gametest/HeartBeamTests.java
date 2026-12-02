@@ -6,6 +6,7 @@ import com.mojang.authlib.GameProfile;
 import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 import fun.dungeon.debauchery.arskingdom.colony.ColonyLookup;
 import fun.dungeon.debauchery.arskingdom.data.ArsKingdomSavedData;
+import fun.dungeon.debauchery.arskingdom.orb.HeartBlockBreaker;
 import fun.dungeon.debauchery.arskingdom.orb.HeartOrbItem;
 import fun.dungeon.debauchery.arskingdom.orb.OrbCasting;
 import fun.dungeon.debauchery.arskingdom.orb.beam.BeamBlocks;
@@ -46,7 +47,7 @@ public final class HeartBeamTests {
     private static final String EMPTY = "gametest/empty";
     private static final BlockPos FAR = new BlockPos(1_000_000, 64, 1_000_000);
     private static final Vec3 UP = new Vec3(0, 1, 0);
-    private static final BeamBlocks.Rules BREAKS = new BeamBlocks.Rules(true, false, false, false, 4.5);
+    private static final HeartBlockBreaker.Rules BREAKS = new HeartBlockBreaker.Rules(true, false, false, false, 4.5);
 
     private HeartBeamTests() {
     }
@@ -230,7 +231,7 @@ public final class HeartBeamTests {
         s.check(air(helper, 4, 3, 4) && air(helper, 4, 4, 4), "dirt and stone");
         s.check(!air(helper, 7, 4, 4) && !air(helper, 5, 4, 4), "a block beside it and a chest stay");
         s.check(!air(helper, 4, 6, 4) && !air(helper, 4, 7, 4) && Math.abs(length - 3.5) < 0.01, "stopped by obsidian: " + length);
-        BeamBlocks.Rules strong = new BeamBlocks.Rules(true, true, false, false, 50);
+        HeartBlockBreaker.Rules strong = new HeartBlockBreaker.Rules(true, true, false, false, 50);
         put(helper, 4, 5, 4, AKBlocks.SOURCE_SANCTUM.get());
         new BeamBlocks(helper.getLevel(), s.player, s.colony, strong).tick(origin, UP, 20, 1.2);
         s.check(air(helper, 5, 4, 4) && !air(helper, 4, 5, 4) && !air(helper, 4, 6, 4), "the chest if allowed, never a hut, and nothing behind it");
@@ -254,7 +255,7 @@ public final class HeartBeamTests {
         boolean kept = !air(helper, 4, 4, 4);
         IColonyManager.getInstance().deleteColonyByWorld(elsewhere.getID(), false, helper.getLevel());
         s.check(kept, "another colony's block, no permission");
-        new BeamBlocks(helper.getLevel(), s.player, s.colony, new BeamBlocks.Rules(true, true, false, true, 50)).tick(origin, UP, 10, 0.7);
+        new BeamBlocks(helper.getLevel(), s.player, s.colony, new HeartBlockBreaker.Rules(true, true, false, true, 50)).tick(origin, UP, 10, 0.7);
         s.check(!air(helper, 4, 4, 4), "the own colony is spared");
         new BeamBlocks(helper.getLevel(), s.player, s.colony, BREAKS).tick(origin, UP, 10, 0.7);
         s.check(air(helper, 4, 4, 4), "unless the config says otherwise");

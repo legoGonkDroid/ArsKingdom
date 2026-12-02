@@ -4,7 +4,7 @@ import com.hollingsworth.arsnouveau.api.spell.AbstractAugment;
 import com.hollingsworth.arsnouveau.api.spell.SpellTier;
 import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 
-/** On the Beam form: holding the cast charges it with the worn orb's source, tier by tier; letting go fires it. */
+/** On a heart form (Beam, Sword): holding the cast charges it with the worn orb's source, tier by tier; letting go fires it. */
 public final class AugmentCharge extends AbstractAugment {
     public static final AugmentCharge INSTANCE = new AugmentCharge();
 
@@ -24,6 +24,6 @@ public final class AugmentCharge extends AbstractAugment {
 
     @Override
     public String getBookDescription() {
-        return "Hold the cast to charge a Heart Beam with source from the Heart your orb is bound to. Let go to fire it.";
+        return "Hold the cast to charge a Heart Beam or Heart Sword with source from the Heart your orb is bound to. Let go to fire it.";
     }
 }

@@ -40,7 +40,8 @@ public final class ColonyDyeSweeps {
      * chunks on the next start. 2: lights are judged by the colour they draw (fixes Archwood lights).
      * 3: colored buildings (Mage Towers) keep their own color.
      */
-    private static final int SWEEP_LOGIC_VERSION = 4;               // 4: decor needs Colony Heraldry (Chunk 14)
+    private static final int SWEEP_LOGIC_VERSION = 5;               // 4: decor needs Colony Heraldry (Chunk 14)
+                                                                     // 5: lights lost to the 0-channel bug are taken back
 
     private static long ticksSinceBackstop;
 

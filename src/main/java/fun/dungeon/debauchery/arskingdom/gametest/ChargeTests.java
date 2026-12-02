@@ -14,6 +14,7 @@ import com.hollingsworth.arsnouveau.setup.registry.CapabilityRegistry;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.mojang.authlib.GameProfile;
+import fun.dungeon.debauchery.arskingdom.registry.AKHeartGlyphs;
 import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 import fun.dungeon.debauchery.arskingdom.data.ArsKingdomSavedData;
 import fun.dungeon.debauchery.arskingdom.orb.HeartOrbItem;
@@ -165,15 +166,15 @@ public final class ChargeTests {
         s.check(!s.charge() && s.mana() == 10_000, "no orb");
         SpellResolver r = new SpellResolver(new SpellContext(s.player.level(), new Spell(MethodHeartBeam.INSTANCE, AugmentCharge.INSTANCE), s.player,
                 new PlayerCaster(s.player), ItemStack.EMPTY));
-        s.check("com.ars_kingdom.orb.not_worn".equals(key(OrbCasting.startCharged(s.player, r, false))), "says so");
+        s.check("com.ars_kingdom.orb.not_worn".equals(key(OrbCasting.startCharged(s.player, AKHeartGlyphs.BEAM.get(), r, false))), "says so");
         wear(s.player, AKItems.HEART_ORB.get().getDefaultInstance());
-        s.check("com.ars_kingdom.orb.not_bound".equals(key(OrbCasting.startCharged(s.player, r, false))), "unbound");
+        s.check("com.ars_kingdom.orb.not_bound".equals(key(OrbCasting.startCharged(s.player, AKHeartGlyphs.BEAM.get(), r, false))), "unbound");
         wear(s.player, bound);
         s.colony.getPermissions().setPlayerRank(s.player.getUUID(), s.colony.getPermissions().getRankFriend(), helper.getLevel());
         ServerPlayer other = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.nameUUIDFromBytes("ak_charge_o".getBytes()), "ak_charge_o"));
         other.setPos(s.player.position());
         wear(other, bound.copy());
-        String stranger = key(OrbCasting.startCharged(other, r, false));
+        String stranger = key(OrbCasting.startCharged(other, AKHeartGlyphs.BEAM.get(), r, false));
         wear(other, ItemStack.EMPTY);
         s.check("com.ars_kingdom.orb.no_permission".equals(stranger), "a stranger: " + stranger);
         s.check(OrbCasting.phase(s.player) == Phase.IDLE && s.amount() == 100_000 && s.mana() == 10_000, "nothing spent");

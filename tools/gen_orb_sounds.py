@@ -6,16 +6,20 @@
   fire         the burst when the beam fires
   beam_loop    the beam's crackling hum while it fires (seamless 2 s loop)
   cancel       a falling fizzle when a charge is called off
+  swing        the sword's whoosh (the game lowers its pitch for bigger swords)
+  rain_release the rain's opening: a deep rumble under a fall of small chimes
 
 The files are kept quiet (peaks well below full scale); the game raises their volume with the tier, up to 1.0
 (HeartBeamEntity.loudness), so even the biggest beam is never louder than these files at full volume.
 
-Needs oggenc (vorbis-tools). Run from the project root:  python3 tools/gen_orb_sounds.py
+Needs oggenc (vorbis-tools). Run from the project root:  python3 tools/gen_orb_sounds.py [name ...]
+With names, only those are written: oggenc's output differs from run to run, so this keeps the others' files as they are.
 """
 import math
 import random
 import struct
 import subprocess
+import sys
 import tempfile
 import wave
 from pathlib import Path
@@ -135,12 +139,50 @@ def cancel():
     return out
 
 
+def swing():
+    """A whoosh: noise through a filter that opens and closes as the blade passes, over a low swell."""
+    n = int(0.75 * RATE)
+    rng = random.Random(5)
+    raw = [rng.uniform(-1, 1) for _ in range(n)]
+
+    def shape(t):                                   # rises fast, falls slower, peaking a third of the way in
+        return math.sin(math.pi * min(1.0, t / 0.75) ** 0.6) ** 2
+
+    bright = lowpass(raw, lambda i: 300 + 2600 * shape(i / RATE))
+    body = lowpass(bright, lambda i: 200 + 1200 * shape(i / RATE))
+    out, phase = [], 0.0
+    for i in range(n):
+        t = i / RATE
+        f = 95 - 35 * t
+        phase += TAU * f / RATE
+        out.append(shape(t) * (0.9 * bright[i] - 0.4 * body[i] + 0.5 * math.sin(phase)))
+    return out
+
+
+def rain_release():
+    n = int(1.6 * RATE)
+    rng = random.Random(6)
+    rumble = lowpass(lowpass([rng.uniform(-1, 1) for _ in range(n)], 160), 220)
+    pings = [(rng.uniform(0.05, 1.1), rng.choice((1046, 1175, 1319, 1568, 1760, 2093))) for _ in range(14)]
+    out = []
+    for i in range(n):
+        t = i / RATE
+        swell = min(1.0, t / 0.15) * math.exp(-max(0.0, t - 0.3) * 2.2)
+        chimes = sum(0.18 * math.exp(-(t - at) * 14) * math.sin(TAU * f * (t - at)) for at, f in pings if t >= at)
+        out.append(2.4 * swell * rumble[i] + 0.35 * swell * math.sin(TAU * 55 * t) + chimes)
+    return out
+
+
+SOUNDS = {"charge_loop": (charge_loop, 0.45), "tier": (tier, 0.55), "fire": (fire, 0.6), "beam_loop": (beam_loop, 0.45),
+          "cancel": (cancel, 0.5), "swing": (swing, 0.6),
+          "rain_release": (rain_release, 0.6)}
+
+
 def main():
-    write("charge_loop", charge_loop(), 0.45)
-    write("tier", tier(), 0.55)
-    write("fire", fire(), 0.6)
-    write("beam_loop", beam_loop(), 0.45)
-    write("cancel", cancel(), 0.5)
+    names = sys.argv[1:] or list(SOUNDS)
+    for name in names:
+        make, peak = SOUNDS[name]
+        write(name, make(), peak)
     print("wrote", ", ".join(sorted(p.name for p in OUT.glob("*.ogg"))))
 
 

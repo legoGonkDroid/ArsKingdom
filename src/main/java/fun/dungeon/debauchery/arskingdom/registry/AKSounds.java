@@ -15,6 +15,8 @@ public final class AKSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> ORB_CANCEL = sound("orb.cancel");
     public static final DeferredHolder<SoundEvent, SoundEvent> BEAM_FIRE = sound("beam.fire");
     public static final DeferredHolder<SoundEvent, SoundEvent> BEAM_LOOP = sound("beam.loop");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SWORD_SWING = sound("sword.swing");
+    public static final DeferredHolder<SoundEvent, SoundEvent> RAIN_RELEASE = sound("rain.release");
 
     private AKSounds() {
     }

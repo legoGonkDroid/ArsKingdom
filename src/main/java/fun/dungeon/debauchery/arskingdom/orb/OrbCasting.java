@@ -8,12 +8,12 @@ import fun.dungeon.debauchery.arskingdom.network.AKNetwork;
 import fun.dungeon.debauchery.arskingdom.network.OrbAction;
 import fun.dungeon.debauchery.arskingdom.network.OrbState;
 import fun.dungeon.debauchery.arskingdom.orb.beam.BeamCasts;
-import fun.dungeon.debauchery.arskingdom.orb.beam.BeamSpell;
-import fun.dungeon.debauchery.arskingdom.orb.beam.BeamStats;
 import fun.dungeon.debauchery.arskingdom.orb.glyph.ActiveHeartSpell;
 import fun.dungeon.debauchery.arskingdom.orb.glyph.HeartCast;
 import fun.dungeon.debauchery.arskingdom.orb.glyph.HeartGlyph;
 import fun.dungeon.debauchery.arskingdom.source.ColonySourceStore;
+import fun.dungeon.debauchery.arskingdom.style.CircleSync;
+import fun.dungeon.debauchery.arskingdom.style.KingdomStyles;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
@@ -57,8 +57,8 @@ public final class OrbCasting {
     /** Players whose charged cast ended while they may still hold the button: the tick of their last repeat. */
     private static final Map<UUID, Integer> STILL_HELD = new HashMap<>();
 
-    /** A Beam spell being charged: what was cast, with which item, and from which hotbar slot (-1: not the main hand). */
-    private record ChargedCast(SpellResolver resolver, boolean sparesBlocks, Item tool, int slot) {
+    /** A heart form spell being charged: its form, what was cast, with which item, and from which hotbar slot (-1: not the main hand). */
+    private record ChargedCast(HeartGlyph form, SpellResolver resolver, boolean sparesBlocks, Item tool, int slot) {
         /** Whether the player still has in hand what they cast with. */
         boolean heldBy(ServerPlayer player) {
             return tool == Items.AIR || (slot < 0 ? player.getMainHandItem().is(tool) || player.getOffhandItem().is(tool)
@@ -122,10 +122,11 @@ public final class OrbCasting {
         return start(player, null);
     }
 
-    /** Starts charging a Beam spell with Charge on it, as {@link #start}; it fires when the cast is let go. */
-    public static @Nullable Component startCharged(ServerPlayer player, SpellResolver resolver, boolean sparesBlocks) {
+    /** Starts charging a heart form ({@code form}) spell with Charge on it, as {@link #start}; it fires when the cast is let go. */
+    public static @Nullable Component startCharged(ServerPlayer player, HeartGlyph form, SpellResolver resolver, boolean sparesBlocks) {
         Item tool = resolver.spellContext.getCasterTool().getItem();
-        return start(player, new ChargedCast(resolver, sparesBlocks, tool, player.getMainHandItem().is(tool) ? player.getInventory().selected : -1));
+        return start(player, new ChargedCast(form, resolver, sparesBlocks, tool,
+                player.getMainHandItem().is(tool) ? player.getInventory().selected : -1));
     }
 
     private static @Nullable Component start(ServerPlayer player, @Nullable ChargedCast cast) {
@@ -150,7 +151,7 @@ public final class OrbCasting {
         if (!AKConfig.ORB_ANY_DIMENSION.get() && player.level().dimension() != bound.dimension()) {
             return Component.translatable("com.ars_kingdom.orb.wrong_dimension");
         }
-        Session s = new Session(player, bound, HeartOrbItem.glyph(), cast);
+        Session s = new Session(player, bound, cast == null ? HeartOrbItem.glyph() : cast.form(), cast);
         SESSIONS.put(player.getUUID(), s);
         slow(player, true);
         tickFocus(s, colony);
@@ -288,6 +289,9 @@ public final class OrbCasting {
     private static void tickFocus(Session s, @Nullable IColony colony) {
         if ((s.focus == null || s.focus.isRemoved()) && colony != null && s.level.isPositionEntityTicking(BlockPos.containing(s.origin))) {
             s.focus = s.glyph.createFocus(s.player, colony, s.origin, s.tier);
+            if (s.focus instanceof HeartFocus focus) {
+                focus.setCircle(KingdomStyles.get(colony).circle(), CircleSync.school(s.cast == null ? null : s.cast.resolver));
+            }
             if (s.focus != null) {
                 s.level.addFreshEntity(s.focus);
             }
@@ -326,12 +330,12 @@ public final class OrbCasting {
         ColonySourceStore.consume(colony, s.used);
         s.used = 0;
         s.phase = Phase.FIRING;
+        HeartCast cast = new HeartCast(s.player, colony, s.level, s.origin, s.tier, () -> s.focus);
         if (s.cast == null) {
-            s.spell = s.glyph.fire(new HeartCast(s.player, colony, s.level, s.origin, s.tier, () -> s.focus));
+            s.spell = s.glyph.fire(cast);
         } else {
             s.cast.resolver.expendMana();
-            BeamStats stats = BeamStats.of(s.tier);
-            s.spell = new BeamSpell(s.player, colony, s.origin, s.cast.sparesBlocks ? stats.sparingBlocks() : stats, () -> s.focus, s.cast.resolver);
+            s.spell = s.glyph.fireCharged(cast, s.cast.resolver, s.cast.sparesBlocks);
         }
         sync(s);
     }

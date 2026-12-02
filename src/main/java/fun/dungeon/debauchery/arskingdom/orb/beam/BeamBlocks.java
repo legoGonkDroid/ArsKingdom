@@ -1,21 +1,12 @@
 package fun.dungeon.debauchery.arskingdom.orb.beam;
 
-import com.hollingsworth.arsnouveau.api.util.BlockUtil;
-import com.minecolonies.api.blocks.AbstractBlockHut;
 import com.minecolonies.api.colony.IColony;
-import com.minecolonies.api.colony.permissions.Action;
-import fun.dungeon.debauchery.arskingdom.colony.ColonyLookup;
-import fun.dungeon.debauchery.arskingdom.config.AKConfig;
-import fun.dungeon.debauchery.arskingdom.heart.HeartBlock;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import fun.dungeon.debauchery.arskingdom.orb.HeartBlockBreaker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -30,31 +21,16 @@ public final class BeamBlocks {
     /** At least this wide, so the block the middle line runs through is always part of the beam. */
     private static final double MIN_RADIUS = 0.87;
 
-    /** What a beam may break. */
-    public record Rules(boolean destroys, boolean blockEntities, boolean drops, boolean sparesOwnColony, double hardness) {
-        public static Rules of(BeamStats stats) {
-            return new Rules(stats.breaksBlocks() && AKConfig.BEAM_DESTROYS_BLOCKS.get(), AKConfig.BEAM_DESTROYS_BLOCK_ENTITIES.get(), AKConfig.BEAM_DROPS.get(),
-                    AKConfig.BEAM_SPARES_OWN_COLONY.get(), stats.hardness());
-        }
-    }
-
     private final ServerLevel level;
-    private final ServerPlayer caster;
-    private final @Nullable IColony colony;
-    private final Rules rules;
-    /** Blocks another mod or colony refused: asked once per beam. */
-    private final LongOpenHashSet refused = new LongOpenHashSet();
+    private final HeartBlockBreaker breaker;
     private int checks;
-    private int breaks;
     /** Where the last tick ran out of checks. */
     private int resume;
     private @Nullable BlockHitResult end;
 
-    public BeamBlocks(ServerLevel level, ServerPlayer caster, @Nullable IColony colony, Rules rules) {
+    public BeamBlocks(ServerLevel level, ServerPlayer caster, @Nullable IColony colony, HeartBlockBreaker.Rules rules) {
         this.level = level;
-        this.caster = caster;
-        this.colony = colony;
-        this.rules = rules;
+        this.breaker = new HeartBlockBreaker(level, caster, colony, rules);
     }
 
     /** The block that stopped the beam this tick, or null. */
@@ -66,11 +42,11 @@ public final class BeamBlocks {
     public double tick(Vec3 origin, Vec3 direction, double range, double radius) {
         double limit = loaded(origin, direction, range);
         double front = front(origin, direction, limit);
-        if (!rules.destroys) {
+        if (!breaker.rules().destroys()) {
             return front;
         }
         checks = MAX_CHECKS;
-        breaks = MAX_BREAKS;
+        breaker.budget(MAX_BREAKS);
         int s = resume <= front + 1 ? resume : 0;
         resume = 0;
         for (; s <= limit; s++) {
@@ -137,53 +113,12 @@ public final class BeamBlocks {
                     if (along >= s + 1 || along < (s == 0 ? -0.87 : s) || rx * rx + ry * ry + rz * rz - along * along > radius * radius) {
                         continue;
                     }
-                    if (--checks < 0 || !breakBlock(pos.set(x, y, z))) {
+                    if (--checks < 0 || !breaker.tryBreak(pos.set(x, y, z))) {
                         return false;
                     }
                 }
             }
         }
         return true;
-    }
-
-    /** Breaks one block if the rules allow it; false when out of budget. */
-    private boolean breakBlock(BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        if (state.isAir() || state.getBlock() instanceof LiquidBlock || refused.contains(pos.asLong())) {
-            return true;
-        }
-        float hardness = state.getDestroySpeed(level, pos);
-        if (hardness < 0 || hardness > rules.hardness || state.getBlock() instanceof AbstractBlockHut || state.getBlock() instanceof HeartBlock
-                || state.hasBlockEntity() && !rules.blockEntities) {
-            return true;
-        }
-        if (--breaks < 0) {
-            return false;
-        }
-        BlockPos at = pos.immutable();
-        if (!allowed(at)) {
-            refused.add(at.asLong());
-            return true;
-        }
-        if (rules.drops) {
-            Block.dropResources(state, level, at, state.hasBlockEntity() ? level.getBlockEntity(at) : null, caster, caster.getMainHandItem());
-        }
-        level.removeBlock(at, false);
-        return true;
-    }
-
-    /**
-     * Colonies first: MineColonies answers a refused break event with a chat message. Without a paying colony, the caster's own count.
-     */
-    private boolean allowed(BlockPos pos) {
-        IColony owner = ColonyLookup.colony(level, pos);
-        if (owner != null) {
-            boolean own = colony == null ? owner.getPermissions().isColonyMember(caster)
-                    : owner.getID() == colony.getID() && owner.getDimension() == colony.getDimension();
-            if (own ? rules.sparesOwnColony : !owner.getPermissions().hasPermission(caster, Action.BREAK_BLOCKS)) {
-                return false;
-            }
-        }
-        return BlockUtil.destroyRespectsClaim(caster, level, pos);
     }
 }

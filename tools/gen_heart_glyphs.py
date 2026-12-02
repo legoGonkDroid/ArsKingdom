@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates the Beam and Charge glyph icons: our own hearts of parchment with a colored rim (purple: form, amber: augment).
+"""Generates the Beam, Sword, Rain and Charge glyph icons: our own hearts of parchment with a colored rim (purple: form, amber: augment).
 
 Run from the project root:  python3 tools/gen_heart_glyphs.py
 """
@@ -24,6 +24,8 @@ SHAPE = [
     ".......XX.......",
 ]
 BEAM = {(4, 9), (5, 8), (5, 9), (6, 7), (6, 8), (7, 6), (7, 7), (8, 5), (8, 6), (9, 4), (9, 5), (10, 4), (4, 7), (6, 10), (4, 10), (3, 8), (5, 10)}
+SWORD = {(12, 3), (11, 4), (10, 5), (9, 6), (8, 7), (6, 7), (7, 8), (8, 9), (6, 9), (5, 10)}
+RAIN = {(5, 3), (6, 3), (7, 3), (8, 3), (9, 3), (10, 3), (4, 4), (11, 4), (5, 6), (5, 7), (8, 6), (8, 7), (8, 8), (11, 6), (11, 7), (6, 9), (6, 10), (10, 9), (10, 10), (8, 11)}
 CHARGE = {(9, 3), (8, 4), (8, 5), (7, 5), (7, 6), (6, 6), (6, 7), (7, 7), (8, 7), (9, 7), (8, 8), (8, 9), (7, 9), (7, 10), (6, 11)}
 
 
@@ -55,4 +57,6 @@ def icon(rim, symbol):
 
 
 png(ASSETS / "textures/item/heart_beam.png", icon([(206, 120, 255), (160, 62, 214), (112, 38, 150)], BEAM))
+png(ASSETS / "textures/item/heart_sword.png", icon([(206, 120, 255), (160, 62, 214), (112, 38, 150)], SWORD))
+png(ASSETS / "textures/item/heart_rain.png", icon([(206, 120, 255), (160, 62, 214), (112, 38, 150)], RAIN))
 png(ASSETS / "textures/item/heart_charge.png", icon([(255, 206, 84), (222, 152, 28), (160, 92, 18)], CHARGE))

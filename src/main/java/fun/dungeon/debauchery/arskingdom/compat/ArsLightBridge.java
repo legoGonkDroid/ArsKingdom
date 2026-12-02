@@ -2,6 +2,8 @@ package fun.dungeon.debauchery.arskingdom.compat;
 
 import com.hollingsworth.arsnouveau.api.particle.configurations.properties.ColorProperty;
 import com.hollingsworth.arsnouveau.api.particle.timelines.LightTimeline;
+import com.hollingsworth.arsnouveau.common.util.ANCodecs;
+import fun.dungeon.debauchery.arskingdom.style.KingdomStyles;
 import com.hollingsworth.arsnouveau.client.particle.ParticleColor;
 import com.hollingsworth.arsnouveau.common.block.tile.LightTile;
 import com.hollingsworth.arsnouveau.common.block.tile.SconceTile;
@@ -33,10 +35,52 @@ public final class ArsLightBridge {
      */
     public static Optional<Integer> color(BlockEntity be) {
         ParticleColor color = displayedColor(be);
-        if (color == null || color.getColor() == defaultRgb()) {
+        if (color == null) {
             return Optional.empty();
         }
-        return Optional.of(color.getColor());
+        int rgb = snap(color.getColor());
+        return rgb == defaultRgb() ? Optional.empty() : Optional.of(rgb);
+    }
+
+    /**
+     * The dye whose color a light shows only almost exactly: Ars's codec saves a 0 channel as 1, so a light we styled in a color with a 0
+     * channel (orange, magenta, yellow, lime, black) reads back 1 off after its chunk reloads. Before 2026-12-02 that made such a light
+     * look like a player's, and its record was dropped; a light showing that mark is ours. Empty for an exact or unrelated color.
+     */
+    public static Optional<DyeColor> lostDye(BlockEntity be) {
+        ParticleColor color = displayedColor(be);
+        if (color == null) {
+            return Optional.empty();
+        }
+        for (DyeColor dye : DyeColor.values()) {
+            int want = rgbFor(dye);
+            if (color.getColor() != want && near(color.getColor(), want)) {
+                return Optional.of(dye);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** {@code rgb}, or the dye color (or Ars's purple) it is within 1 per channel of: see {@link #lostDye}. */
+    private static int snap(int rgb) {
+        if (near(rgb, defaultRgb())) {
+            return defaultRgb();
+        }
+        for (DyeColor dye : DyeColor.values()) {
+            if (near(rgb, rgbFor(dye))) {
+                return rgbFor(dye);
+            }
+        }
+        return rgb;
+    }
+
+    private static boolean near(int a, int b) {
+        for (int shift = 0; shift <= 16; shift += 8) {
+            if (Math.abs(((a >> shift) & 0xFF) - ((b >> shift) & 0xFF)) > 1) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The RGB a light gets for a colony dye: the particle color Ars Deco gives blocks of that dye. */
@@ -73,6 +117,39 @@ public final class ArsLightBridge {
             light.setColor(color);
         }
         be.setChanged();
+    }
+
+    /**
+     * Gives the light the kingdom's light style ({@code timeline}: motion, particle type and the rest) in {@code color}. Keeps what
+     * {@link #color} reads in step, so the colony dye still knows the light is ours.
+     */
+    public static void applyStyle(BlockEntity be, LightTimeline timeline, ParticleColor color) {
+        if (be.getLevel() == null) {
+            return;
+        }
+        var registries = be.getLevel().registryAccess();
+        CompoundTag tag = be.saveWithoutMetadata(registries);
+        tag.put("color", ANCodecs.encode(ParticleColor.CODEC.codec(), color));
+        tag.put("timeline", ANCodecs.encode(LightTimeline.CODEC.codec(), KingdomStyles.recolor(timeline, color)));
+        be.loadWithComponents(tag, registries);
+        // The codec stores a 0 channel as 1: give the flame the exact color, which is what the colony dye compares against.
+        LightTimeline loaded = timeline(be);
+        if (loaded != null && loaded.onTickEffect != null) {
+            loaded.onTickEffect.particleOptions().colorProp().particleColor = color;
+        }
+        if (be instanceof SconceTile sconce) {
+            sconce.setColor(color);
+        } else if (be instanceof LightTile light) {
+            light.setColor(color);
+        }
+        be.setChanged();
+    }
+
+    /** Whether the light already has {@code timeline} in {@code color}. */
+    public static boolean hasStyle(BlockEntity be, LightTimeline timeline, ParticleColor color) {
+        LightTimeline current = timeline(be);
+        return current != null && ANCodecs.encode(LightTimeline.CODEC.codec(), current)
+                .equals(ANCodecs.encode(LightTimeline.CODEC.codec(), KingdomStyles.recolor(timeline, color)));
     }
 
     public static void setDye(BlockEntity be, DyeColor dye) {

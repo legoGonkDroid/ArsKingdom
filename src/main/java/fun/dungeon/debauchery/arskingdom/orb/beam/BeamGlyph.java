@@ -1,5 +1,6 @@
 package fun.dungeon.debauchery.arskingdom.orb.beam;
 
+import com.hollingsworth.arsnouveau.api.spell.SpellResolver;
 import com.minecolonies.api.colony.IColony;
 import fun.dungeon.debauchery.arskingdom.colony.ColonyDye;
 import fun.dungeon.debauchery.arskingdom.compat.ArsLightBridge;
@@ -65,6 +66,12 @@ public class BeamGlyph extends HeartGlyph {
             beam.setTier(tier);
             beam.face(caster);
         }
+    }
+
+    @Override
+    public ActiveHeartSpell fireCharged(HeartCast cast, SpellResolver resolver, boolean sparesBlocks) {
+        BeamStats stats = BeamStats.of(cast.tier());
+        return new BeamSpell(cast.caster(), cast.colony(), cast.origin(), sparesBlocks ? stats.sparingBlocks() : stats, cast.focus(), resolver);
     }
 
     @Override

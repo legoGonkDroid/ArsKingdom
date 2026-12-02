@@ -51,6 +51,12 @@ public final class AKBuildings {
             new BuildingEntry.ModuleProducer<>("ars_kingdom_source_store", fun.dungeon.debauchery.arskingdom.building.modules.SourceStoreModule::new,
                     () -> fun.dungeon.debauchery.arskingdom.building.modules.SourceStoreModuleView::new);
 
+    /** The Sanctum's Style tab: how the kingdom's spells look and sound. */
+    public static final BuildingEntry.ModuleProducer<fun.dungeon.debauchery.arskingdom.building.modules.StyleModule,
+            fun.dungeon.debauchery.arskingdom.building.modules.StyleModuleView> STYLE =
+            new BuildingEntry.ModuleProducer<>("ars_kingdom_style", fun.dungeon.debauchery.arskingdom.building.modules.StyleModule::new,
+                    () -> fun.dungeon.debauchery.arskingdom.building.modules.StyleModuleView::new);
+
     public static final DeferredHolder<BuildingEntry, BuildingEntry> SOURCE_SANCTUM = BUILDINGS.register(BuildingSourceSanctum.SCHEMATIC,
             () -> new BuildingEntry.Builder()
                     .setBuildingBlock(AKBlocks.SOURCE_SANCTUM.get())
@@ -59,6 +65,7 @@ public final class AKBuildings {
                     .setRegistryName(ArsKingdom.id(BuildingSourceSanctum.SCHEMATIC))
                     .addBuildingModuleProducer(SOURCE_KEEPER_WORK)
                     .addBuildingModuleProducer(SOURCE_STORE)
+                    .addBuildingModuleProducer(STYLE)
                     .addBuildingModuleProducer(RULES)
                     .addBuildingModuleProducer(BuildingModules.MIN_STOCK)
                     .addBuildingModuleProducer(BuildingModules.STATS_MODULE)

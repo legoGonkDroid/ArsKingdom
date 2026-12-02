@@ -21,6 +21,7 @@ import com.hollingsworth.arsnouveau.setup.registry.CapabilityRegistry;
 import com.hollingsworth.arsnouveau.setup.registry.ModPotions;
 import com.mojang.authlib.GameProfile;
 import fun.dungeon.debauchery.arskingdom.ArsKingdom;
+import fun.dungeon.debauchery.arskingdom.orb.HeartBlockBreaker;
 import fun.dungeon.debauchery.arskingdom.orb.beam.BeamBlocks;
 import fun.dungeon.debauchery.arskingdom.orb.beam.BeamCasts;
 import fun.dungeon.debauchery.arskingdom.orb.beam.BeamGlyph;
@@ -109,7 +110,7 @@ public final class BeamFormTests {
         BeamStats pierce = stats(p, AugmentPierce.INSTANCE);
         helper.assertTrue(pierce.equals(new BeamStats(1, one.damage(), one.ticks(), one.range() + 8, one.radius(), one.hardness(), true)), "Pierce: " + pierce);
         BeamStats sensitive = stats(p, AugmentSensitive.INSTANCE);
-        helper.assertTrue(!sensitive.breaksBlocks() && !BeamBlocks.Rules.of(sensitive).destroys() && sensitive.damage() == one.damage(), "Sensitive");
+        helper.assertTrue(!sensitive.breaksBlocks() && !HeartBlockBreaker.Rules.of(sensitive.breaksBlocks(), sensitive.hardness()).destroys() && sensitive.damage() == one.damage(), "Sensitive");
         var item = BuiltInRegistries.ITEM.get(ArsKingdom.id("glyph_heart_beam"));
         helper.assertTrue(item == MethodHeartBeam.INSTANCE.getGlyph(), "the glyph item is registered");
         helper.succeed();

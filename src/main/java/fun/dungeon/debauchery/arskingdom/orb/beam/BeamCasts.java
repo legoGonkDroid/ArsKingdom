@@ -7,7 +7,22 @@ import com.minecolonies.api.colony.IColony;
 import fun.dungeon.debauchery.arskingdom.orb.BoundHeart;
 import fun.dungeon.debauchery.arskingdom.orb.HeartOrbItem;
 import fun.dungeon.debauchery.arskingdom.orb.OrbCasting;
+import fun.dungeon.debauchery.arskingdom.orb.HeartFocus;
+import fun.dungeon.debauchery.arskingdom.orb.glyph.ActiveHeartSpell;
+import fun.dungeon.debauchery.arskingdom.style.CircleStyle;
+import fun.dungeon.debauchery.arskingdom.style.CircleSync;
+import fun.dungeon.debauchery.arskingdom.style.KingdomStyles;
+import fun.dungeon.debauchery.arskingdom.orb.rain.HeartRainEntity;
+import fun.dungeon.debauchery.arskingdom.orb.rain.RainGlyph;
+import fun.dungeon.debauchery.arskingdom.orb.rain.RainSpell;
+import fun.dungeon.debauchery.arskingdom.orb.rain.RainStats;
+import fun.dungeon.debauchery.arskingdom.orb.spell.HeartForm;
 import fun.dungeon.debauchery.arskingdom.orb.spell.MethodHeartBeam;
+import fun.dungeon.debauchery.arskingdom.orb.spell.MethodHeartSword;
+import fun.dungeon.debauchery.arskingdom.orb.sword.HeartSwordEntity;
+import fun.dungeon.debauchery.arskingdom.orb.sword.SwordSpell;
+import fun.dungeon.debauchery.arskingdom.orb.sword.SwordStats;
+import net.minecraft.world.entity.Entity;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
@@ -23,26 +38,12 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
-/** Uncharged beams, cast as spells. A player has one beam at a time, an orb's or a charge included. */
+/** Uncharged heart forms (beams and swords), cast as spells. A player has one at a time, an orb's or a charge included. */
 public final class BeamCasts {
     private static final Map<UUID, Cast> CASTS = new HashMap<>();
 
-    private static final class Cast {
-        final ServerPlayer caster;
-        final ServerLevel level;
-        final Vec3 origin;
-        final HeartBeamEntity beam;
-        final BeamSpell spell;
-
-        Cast(ServerPlayer caster, BeamStats stats, SpellResolver resolver) {
-            this.caster = caster;
-            this.level = caster.serverLevel();
-            this.origin = caster.getEyePosition();
-            IColony kingdom = kingdom(caster);
-            int color = kingdom == null ? resolver.spell.color().getColor() : BeamGlyph.color(kingdom);
-            this.beam = HeartBeamEntity.create(caster, origin, color, (float) stats.radius(), stats.tier());
-            this.spell = new BeamSpell(caster, null, origin, stats, () -> beam, resolver);
-        }
+    /** One spell: its entity, what it does, and where it must stay loaded. {@code beam}: the entity turns with the caster's look. */
+    private record Cast(ServerPlayer caster, ServerLevel level, Vec3 origin, Entity focus, ActiveHeartSpell spell, boolean beam) {
     }
 
     private BeamCasts() {
@@ -63,15 +64,63 @@ public final class BeamCasts {
         return isActive(player) || OrbCasting.phase(player) != OrbCasting.Phase.IDLE;
     }
 
-    /** Fires a beam from the caster's eyes; false if they have one already. */
+    /** The color of a spell: the worn orb's kingdom, or the spell's own. */
+    @SuppressWarnings("removal")
+    private static int color(ServerPlayer caster, SpellResolver resolver) {
+        IColony kingdom = kingdom(caster);
+        return kingdom == null ? resolver.spell.color().getColor() : BeamGlyph.color(kingdom);
+    }
+
+    private static boolean free(ServerPlayer caster) {
+        return !busy(caster) && caster.isAlive() && !caster.isSpectator();
+    }
+
+    /** Fires a beam from the caster's eyes; false if they have a heart spell going already. */
     public static boolean start(ServerPlayer caster, BeamStats stats, SpellResolver resolver) {
-        if (busy(caster) || !caster.isAlive() || caster.isSpectator()) {
+        if (!free(caster)) {
             return false;
         }
-        Cast cast = new Cast(caster, stats, resolver);
-        cast.level.addFreshEntity(cast.beam);
-        CASTS.put(caster.getUUID(), cast);
+        Vec3 origin = caster.getEyePosition();
+        HeartBeamEntity beam = HeartBeamEntity.create(caster, origin, color(caster, resolver), (float) stats.radius(), stats.tier());
+        circle(beam, caster, resolver);
+        add(new Cast(caster, caster.serverLevel(), origin, beam, new BeamSpell(caster, null, origin, stats, () -> beam, resolver), true));
         return true;
+    }
+
+    /** Swings a sword at once; false if they have a heart spell going already. */
+    public static boolean startSword(ServerPlayer caster, SwordStats stats, SpellResolver resolver) {
+        if (!free(caster)) {
+            return false;
+        }
+        HeartSwordEntity sword = HeartSwordEntity.create(caster, color(caster, resolver), (float) stats.length(), stats.tier());
+        circle(sword, caster, resolver);
+        SwordSpell spell = new SwordSpell(caster, null, stats, () -> sword, resolver);
+        add(new Cast(caster, caster.serverLevel(), spell.center(), sword, spell, false));
+        return true;
+    }
+
+    /** The worn orb's kingdom's circle, or Ars Zero's default for a cast without one. */
+    private static void circle(HeartFocus focus, ServerPlayer caster, SpellResolver resolver) {
+        IColony kingdom = kingdom(caster);
+        focus.setCircle(kingdom == null ? CircleStyle.DEFAULT : KingdomStyles.get(kingdom).circle(), CircleSync.school(resolver));
+    }
+
+    /** Opens the rain's circle above the caster and rains at once; false if they have a heart spell going already. */
+    public static boolean startRain(ServerPlayer caster, RainStats stats, SpellResolver resolver) {
+        if (!free(caster)) {
+            return false;
+        }
+        Vec3 origin = caster.getEyePosition();
+        HeartRainEntity rain = HeartRainEntity.create(caster, origin, color(caster, resolver), (float) stats.radius(), (float) RainGlyph.height(),
+                stats.tier());
+        circle(rain, caster, resolver);
+        add(new Cast(caster, caster.serverLevel(), origin, rain, new RainSpell(caster, null, origin, stats, () -> rain, resolver), false));
+        return true;
+    }
+
+    private static void add(Cast cast) {
+        cast.level.addFreshEntity(cast.focus);
+        CASTS.put(cast.caster.getUUID(), cast);
     }
 
     @SubscribeEvent
@@ -85,7 +134,9 @@ public final class BeamCasts {
         boolean goesOn = c.caster.isAlive() && !c.caster.isRemoved() && c.caster.serverLevel() == c.level
                 && c.level.isLoaded(BlockPos.containing(c.origin));
         if (goesOn) {
-            c.beam.face(c.caster);
+            if (c.beam && c.focus instanceof HeartBeamEntity beam) {
+                beam.face(c.caster);
+            }
             goesOn = c.spell.tick();
         }
         if (!goesOn) {
@@ -95,13 +146,14 @@ public final class BeamCasts {
 
     private static void end(Cast c) {
         CASTS.remove(c.caster.getUUID(), c);
-        c.beam.discard();
+        c.spell.end();
+        c.focus.discard();
     }
 
     /** The button repeats while it is held: those casts cost nothing, and no other mod hears of them. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onCast(SpellCastEvent event) {
-        if (event.spell.getCastMethod() instanceof MethodHeartBeam && event.context.getCaster().getCasterType() == SpellContext.CasterType.PLAYER
+        if (event.spell.getCastMethod() instanceof HeartForm && event.context.getCaster().getCasterType() == SpellContext.CasterType.PLAYER
                 && event.getEntity() instanceof ServerPlayer player && (busy(player) || OrbCasting.isStaleRepeat(player))) {
             event.setCanceled(true);
         }

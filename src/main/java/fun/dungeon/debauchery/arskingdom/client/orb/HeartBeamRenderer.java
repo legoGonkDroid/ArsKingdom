@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fun.dungeon.debauchery.arskingdom.ArsKingdom;
 import fun.dungeon.debauchery.arskingdom.orb.beam.HeartBeamEntity;
+import fun.dungeon.debauchery.arskingdom.style.CircleStyle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -18,16 +19,12 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
 /**
- * The rune circle and the beam. With Ars Zero installed the circle is drawn from that mod's own arcane circle sheet (read from its
- * resources, not copied); without it, from ours ({@code tools/gen_heart_circle.py}). Client only.
+ * The casting circle and the beam. The circle is the kingdom's style on Ars Zero's circle model ({@link KingdomCircle}); without Ars Zero,
+ * ours ({@code tools/gen_heart_circle.py}). Client only.
  */
 public class HeartBeamRenderer extends EntityRenderer<HeartBeamEntity> {
-    private static final ResourceLocation ARS_ZERO_SHEET = ResourceLocation.fromNamespaceAndPath("ars_zero", "textures/entity/arcane_circle.png");
     private static final ResourceLocation OWN_CIRCLE = ArsKingdom.id("textures/entity/heart_circle.png");
     private static final ResourceLocation WHITE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
-    /** Ars Zero's runes on its 256x256 sheet: bottom right corner of each 5x7 rune, around the circle in 20 degree steps. */
-    private static final int[][] RUNES = {{134, 200}, {174, 216}, {182, 208}, {134, 224}, {174, 200}, {134, 208}, {166, 216}, {174, 208},
-            {166, 208}, {150, 216}, {142, 224}, {182, 216}, {190, 200}, {182, 200}, {166, 200}, {158, 200}, {158, 208}, {142, 200}};
     private static final int SIDES = 16;
 
     public HeartBeamRenderer(EntityRendererProvider.Context context) {
@@ -54,7 +51,7 @@ public class HeartBeamRenderer extends EntityRenderer<HeartBeamEntity> {
         pose.mulPose(new Quaternionf().rotationTo(0, 1, 0, (float) direction.x, (float) direction.y, (float) direction.z));
         pose.pushPose();
         pose.translate(0, HeartBeamEntity.BASE_OFFSET, 0);
-        circle(pose, buffers, radius * HeartBeamEntity.CIRCLE_SCALE, age, color);
+        circle(beam.circle(), beam.school(), pose, buffers, radius * HeartBeamEntity.CIRCLE_SCALE, age, color);
         pose.popPose();
         float length = beam.shownLength(partialTick);
         if (length > HeartBeamEntity.BASE_OFFSET) {
@@ -65,33 +62,20 @@ public class HeartBeamRenderer extends EntityRenderer<HeartBeamEntity> {
 
     // ---- circle ----------------------------------------------------------------------------------------------------------
 
-    /** Lies flat, facing up; the rim and the middle turn against each other. */
-    private static void circle(PoseStack pose, MultiBufferSource buffers, float radius, float age, int color) {
-        boolean arsZero = Minecraft.getInstance().getResourceManager().getResource(ARS_ZERO_SHEET).isPresent();
-        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucentEmissive(arsZero ? ARS_ZERO_SHEET : OWN_CIRCLE));
-        pose.pushPose();
-        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(age * 1.5F));
-        if (arsZero) {
-            cell(pose, out, radius, 0, 0, color, 0F);                       // large ring
-            cell(pose, out, radius, 64, 0, color, 0.01F);                   // small ring
-            for (int i = 0; i < RUNES.length; i++) {
-                pose.pushPose();
-                pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(i * 20));
-                float px = radius / 32F;
-                quad(pose, out, -2.5F * px, -31 * px, 2.5F * px, -24 * px, (RUNES[i][0] - 5) / 256F, (RUNES[i][1] - 7) / 256F,
-                        RUNES[i][0] / 256F, RUNES[i][1] / 256F, color, 0.02F);
-                pose.popPose();
-            }
-            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-age * 3.5F));
-            cell(pose, out, radius, 128, 64, color, 0.03F);                 // star
-        } else {
-            quad(pose, out, -radius, -radius, radius, radius, 0, 0, 1, 1, color, 0F);
+    /** Lies flat, facing up: the kingdom's circle on Ars Zero's model, or without Ars Zero our own drawn one. */
+    public static void circle(CircleStyle style, String school, PoseStack pose, MultiBufferSource buffers, float radius, float age, int color) {
+        if (!style.enabled()) {
+            return;
         }
+        if (KingdomCircle.available()) {
+            KingdomCircle.render(pose, buffers, style, school, radius, age, color);
+            return;
+        }
+        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucentEmissive(OWN_CIRCLE));
+        pose.pushPose();
+        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(age * 1.5F * style.speed()));
+        quad(pose, out, -radius, -radius, radius, radius, 0, 0, 1, 1, color, 0F);
         pose.popPose();
-    }
-
-    private static void cell(PoseStack pose, VertexConsumer out, float r, int u, int v, int color, float y) {
-        quad(pose, out, -r, -r, r, r, u / 256F, v / 256F, (u + 64) / 256F, (v + 64) / 256F, color, y);
     }
 
     private static void quad(PoseStack pose, VertexConsumer out, float x0, float z0, float x1, float z1, float u0, float v0, float u1, float v1,

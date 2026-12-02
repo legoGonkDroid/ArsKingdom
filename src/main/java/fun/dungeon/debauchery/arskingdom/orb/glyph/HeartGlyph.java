@@ -1,6 +1,7 @@
 package fun.dungeon.debauchery.arskingdom.orb.glyph;
 
 import fun.dungeon.debauchery.arskingdom.registry.AKHeartGlyphs;
+import com.hollingsworth.arsnouveau.api.spell.SpellResolver;
 import com.minecolonies.api.colony.IColony;
 import net.minecraft.Util;
 import net.minecraft.network.chat.Component;
@@ -21,6 +22,12 @@ public abstract class HeartGlyph {
 
     /** Starts the spell. It is ticked until it ends or the caster can no longer keep it up. */
     public abstract ActiveHeartSpell fire(HeartCast cast);
+
+    /**
+     * Starts the spell of a cast with Charge on it: as {@link #fire}, with the rest of the spell ({@code resolver}) resolving on what it
+     * hits. {@code sparesBlocks}: Sensitive was on it.
+     */
+    public abstract ActiveHeartSpell fireCharged(HeartCast cast, SpellResolver resolver, boolean sparesBlocks);
 
     /** What shows where the spell is charged, until it is over; null for nothing. The session spawns and discards it. */
     public @Nullable Entity createFocus(ServerPlayer caster, IColony colony, Vec3 origin, int tier) {

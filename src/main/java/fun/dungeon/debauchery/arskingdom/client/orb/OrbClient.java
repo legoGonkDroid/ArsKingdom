@@ -48,6 +48,10 @@ public final class OrbClient {
                 event.registerAbove(VanillaGuiLayers.HOTBAR, ArsKingdom.id("orb_charge"), OrbHud::render));
         modBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerEntityRenderer(AKEntities.HEART_BEAM.get(), HeartBeamRenderer::new));
+        modBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(AKEntities.HEART_SWORD.get(), HeartSwordRenderer::new));
+        modBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(AKEntities.HEART_RAIN.get(), HeartRainRenderer::new));
         NeoForge.EVENT_BUS.register(OrbClient.class);
         NeoForge.EVENT_BUS.register(BeamSounds.class);
     }

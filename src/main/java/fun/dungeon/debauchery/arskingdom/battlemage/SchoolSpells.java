@@ -19,7 +19,13 @@ import com.hollingsworth.arsnouveau.common.spell.effect.EffectKnockback;
 import com.hollingsworth.arsnouveau.common.spell.effect.EffectHeal;
 import com.hollingsworth.arsnouveau.common.spell.method.MethodSelf;
 import com.hollingsworth.arsnouveau.common.spell.method.MethodProjectile;
+import com.minecolonies.api.colony.IColony;
 import fun.dungeon.debauchery.arskingdom.compat.ArsDecoBridge;
+import fun.dungeon.debauchery.arskingdom.style.KingdomStyles;
+import java.util.HashMap;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -200,9 +206,40 @@ public final class SchoolSpells {
         return new Spell(parts).withName("Battlemage (" + school.id() + ", tier " + tier + ")").withColor(color).withTimeline(timelines);
     }
 
+    private record StyledKey(int colony, ResourceKey<Level> dimension, int version, boolean heal, MageSchool school, int tier) {
+    }
+
+    private static final Map<StyledKey, Spell> STYLED = new HashMap<>();
+
+    /** The school's attack for {@code tier} as its colony styles it (in the school's color). */
+    public static Spell get(MageSchool school, int tier, @Nullable IColony colony) {
+        return styled(get(school, tier), false, school, tier, colony);
+    }
+
+    /** The self-heal for {@code tier} as the colony styles it (in the school's color). */
+    public static Spell heal(int tier, MageSchool school, @Nullable IColony colony) {
+        return styled(heal(tier), true, school, tier, colony);
+    }
+
+    private static synchronized Spell styled(Spell spell, boolean heal, MageSchool school, int tier, @Nullable IColony colony) {
+        int version = KingdomStyles.get(colony).version();
+        if (colony == null || version == 0 || spell.isEmpty()) {
+            return spell;
+        }
+        StyledKey key = new StyledKey(colony.getID(), colony.getDimension(), version, heal, school, tier);
+        Spell styled = STYLED.get(key);
+        if (styled == null) {
+            STYLED.keySet().removeIf(k -> k.colony == key.colony && k.dimension.equals(key.dimension) && k.version != version);
+            styled = KingdomStyles.styled(colony, spell, color(school));
+            STYLED.put(key, styled);
+        }
+        return styled;
+    }
+
     /** Glyph configs may have changed: rebuild spells on next use. */
     public static synchronized void invalidate() {
         CACHE.clear();
+        STYLED.clear();
         java.util.Arrays.fill(HEAL_CACHE, null);
     }
 

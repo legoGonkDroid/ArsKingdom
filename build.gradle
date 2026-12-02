@@ -72,7 +72,11 @@ repositories {
 
 dependencies {
     // All mod dependencies are non-transitive: their POMs pull in runtime-only mods we add explicitly.
-    implementation("com.hollingsworth.ars_nouveau:ars_nouveau-1.21.1:${ars_nouveau_version}") { transitive = false }
+    // Ars Nouveau: the CurseForge release MagicMod runs (its maven builds are per commit and differ from the release in places,
+    // e.g. its style GUI classes), so we compile against exactly what players have.
+    implementation("curse.maven:${ars_nouveau_curse}") { transitive = false }
+    // Nuggets: Ars Nouveau's GUI library (it ships inside Ars's jar); the kingdom style screen builds on Ars's book screens.
+    implementation("com.hollingsworth.nuggets:nuggets-neoforge-1.21.1:${nuggets_version}") { transitive = false }
     implementation "software.bernie.geckolib:geckolib-neoforge-1.21.1:${geckolib_version}"
     implementation "top.theillusivec4.curios:curios-neoforge:${curios_version}"
 

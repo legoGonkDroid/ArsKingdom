@@ -1,6 +1,8 @@
 package fun.dungeon.debauchery.arskingdom.client.orb;
 
+import fun.dungeon.debauchery.arskingdom.orb.HeartFocus;
 import fun.dungeon.debauchery.arskingdom.orb.beam.HeartBeamEntity;
+import net.minecraft.world.entity.Entity;
 import fun.dungeon.debauchery.arskingdom.registry.AKSounds;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
@@ -15,12 +17,13 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 /**
- * The beam's sounds, played by each client from the beam entity's synced state: a hum while charging and a chime at every tier, then a
- * burst and a crackling loop once it fires. All grow louder with the tier up to {@link HeartBeamEntity#LOUDEST_TIER}, never past a sound
+ * The heart spells' sounds (beam, sword), played by each client from their entity's synced state ({@link HeartFocus}): a hum while
+ * charging and a chime at every tier, then the form's own fire sound (the beam's burst, the sword's swing, deeper for a bigger sword) and,
+ * for the beam, a crackling loop while it fires. All grow louder with the tier up to {@link HeartBeamEntity#LOUDEST_TIER}, never past a sound
  * file's own level. The cancel fizzle is played by the server ({@code OrbCasting.end}). Client only.
  */
 public final class BeamSounds {
-    private static final Map<HeartBeamEntity, Tracked> BEAMS = new IdentityHashMap<>();
+    private static final Map<Entity, Tracked> BEAMS = new IdentityHashMap<>();
 
     private static final class Tracked {
         int tier;
@@ -38,8 +41,8 @@ public final class BeamSounds {
 
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent event) {
-        if (event.getLevel().isClientSide() && event.getEntity() instanceof HeartBeamEntity beam) {
-            BEAMS.put(beam, new Tracked(beam.tier()));
+        if (event.getLevel().isClientSide() && event.getEntity() instanceof HeartFocus focus) {
+            BEAMS.put(event.getEntity(), new Tracked(focus.tier()));
         }
     }
 
@@ -50,23 +53,25 @@ public final class BeamSounds {
             BEAMS.clear();
             return;
         }
-        for (Iterator<Map.Entry<HeartBeamEntity, Tracked>> it = BEAMS.entrySet().iterator(); it.hasNext(); ) {
+        for (Iterator<Map.Entry<Entity, Tracked>> it = BEAMS.entrySet().iterator(); it.hasNext(); ) {
             var entry = it.next();
-            HeartBeamEntity beam = entry.getKey();
+            Entity beam = entry.getKey();
+            HeartFocus focus = (HeartFocus) beam;
             Tracked t = entry.getValue();
             if (beam.isRemoved() || beam.level() != mc.level) {
                 it.remove();                                    // the loops see it too and stop
                 continue;
             }
-            int tier = beam.tier();
-            if (!t.fired && beam.length() > 0) {
+            int tier = focus.tier();
+            if (!t.fired && focus.fired()) {
                 t.fired = true;
                 if (t.charge != null) {
                     t.charge.finish();
                 }
-                oneShot(beam, AKSounds.BEAM_FIRE.get(), 1F);
-                t.beam = new Loop(beam, AKSounds.BEAM_LOOP.get(), true);
-                mc.getSoundManager().play(t.beam);
+                if (focus.firingLoop() != null) {
+                    t.beam = new Loop(beam, focus.firingLoop(), true);
+                    mc.getSoundManager().play(t.beam);
+                }
             } else if (!t.fired) {
                 if (t.charge == null) {
                     t.charge = new Loop(beam, AKSounds.ORB_CHARGE.get(), false);
@@ -80,24 +85,24 @@ public final class BeamSounds {
         }
     }
 
-    private static void oneShot(HeartBeamEntity beam, SoundEvent sound, float pitch) {
+    private static void oneShot(Entity beam, SoundEvent sound, float pitch) {
         beam.level().playLocalSound(beam.getX(), beam.getY(), beam.getZ(), sound, SoundSource.PLAYERS,
-                HeartBeamEntity.loudness(beam.tier()), pitch, false);
+                HeartBeamEntity.loudness(((HeartFocus) beam).tier()), pitch, false);
     }
 
     /** A loop following the beam; its volume follows the tier. The charge hum rises in pitch, the firing beam deepens. */
     private static final class Loop extends AbstractTickableSoundInstance {
-        private final HeartBeamEntity beam;
+        private final Entity beam;
         private final boolean firing;
 
-        Loop(HeartBeamEntity beam, SoundEvent sound, boolean firing) {
+        Loop(Entity beam, SoundEvent sound, boolean firing) {
             super(sound, SoundSource.PLAYERS, SoundInstance.createUnseededRandom());
             this.beam = beam;
             this.firing = firing;
             this.looping = true;
             this.delay = 0;
-            this.volume = HeartBeamEntity.loudness(beam.tier()) * 0.5F;   // eases up to full in the first ticks
-            this.pitch = pitch(beam.tier());
+            this.volume = HeartBeamEntity.loudness(((HeartFocus) beam).tier()) * 0.5F;   // eases up to full in the first ticks
+            this.pitch = pitch(((HeartFocus) beam).tier());
             move();
         }
 
@@ -128,8 +133,8 @@ public final class BeamSounds {
                 return;
             }
             move();
-            volume += (HeartBeamEntity.loudness(beam.tier()) - volume) * 0.25F;
-            pitch += (pitch(beam.tier()) - pitch) * 0.25F;
+            volume += (HeartBeamEntity.loudness(((HeartFocus) beam).tier()) - volume) * 0.25F;
+            pitch += (pitch(((HeartFocus) beam).tier()) - pitch) * 0.25F;
         }
     }
 }

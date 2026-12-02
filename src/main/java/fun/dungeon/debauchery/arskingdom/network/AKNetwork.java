@@ -19,6 +19,13 @@ public final class AKNetwork {
                 OrbCasting.onAction(player, payload.kind());
             }
         });
+        registrar.playToServer(StyleEdit.TYPE, StyleEdit.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                payload.apply(player);
+            }
+        });
+        registrar.playToClient(SourceArc.TYPE, SourceArc.CODEC,
+                (payload, context) -> fun.dungeon.debauchery.arskingdom.client.SourceArcs.accept(payload));
         registrar.playToClient(OrbState.TYPE, OrbState.CODEC, (payload, context) -> ClientOrbState.accept(payload));
     }
 

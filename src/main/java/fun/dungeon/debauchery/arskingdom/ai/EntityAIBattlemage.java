@@ -1,6 +1,10 @@
 package fun.dungeon.debauchery.arskingdom.ai;
 
+import com.google.common.collect.ImmutableList;
 import com.minecolonies.api.colony.interactionhandling.ChatPriority;
+import com.minecolonies.api.colony.requestsystem.request.IRequest;
+import com.minecolonies.api.colony.requestsystem.requestable.Tool;
+import com.minecolonies.api.util.constant.TypeConstants;
 import com.minecolonies.api.entity.ai.combat.CombatAIStates;
 import com.minecolonies.api.entity.ai.statemachine.AITarget;
 import com.minecolonies.api.entity.ai.statemachine.states.AIWorkerState;
@@ -108,6 +112,7 @@ public class EntityAIBattlemage<J extends JobBattlemage<J>> extends AbstractEnti
      */
     private void requestMissingGear() {
         int max = maxLevel();
+        settleCompletedRequests(max);
         if (!BattlemageEquipment.hasSpellbook(inventory(), max) && !inTower(AKEquipmentTypes.SPELLBOOK.get(), max)) {
             checkForToolOrWeaponAsync(AKEquipmentTypes.SPELLBOOK.get(), 1, max);
         }
@@ -118,6 +123,44 @@ public class EntityAIBattlemage<J extends JobBattlemage<J>> extends AbstractEnti
                 checkForToolOrWeaponAsync(piece.type(), 1, max);
             }
         }
+    }
+
+    /**
+     * A tower is shared by up to three battlemages, and MineColonies completes a gear request from whatever matching piece is in the tower,
+     * so one delivered robe completes every coworker's robe request at once. Only one of them gets it; the others would keep a completed
+     * request that never arrives and so never ask again. Here a completed request is settled once this battlemage has the piece, or once
+     * no such piece is left in the tower (a coworker took it): then it can ask again.
+     */
+    private void settleCompletedRequests(int max) {
+        ImmutableList<IRequest<? extends Tool>> completed = building.getCompletedRequestsOfTypeFiltered(worker.getCitizenData(), TypeConstants.TOOL,
+                r -> isGear(r.getRequest().getEquipmentType()));
+        for (IRequest<? extends Tool> request : completed) {
+            EquipmentTypeEntry type = request.getRequest().getEquipmentType();
+            if (has(type, max) || !inTower(type, max)) {
+                building.markRequestAsAccepted(worker.getCitizenData(), request.getId());
+            }
+        }
+        // And a request still open for a piece it already got (one meant for a coworker) is no longer needed.
+        if (has(AKEquipmentTypes.SPELLBOOK.get(), max)) {
+            cancelAsynchRequestForArmor(AKEquipmentTypes.SPELLBOOK.get());
+        }
+        for (BattlemageEquipment.ArmorPiece piece : BattlemageEquipment.armorPieces()) {
+            if (BattlemageEquipment.isWorn(inventory(), piece, max)) {
+                cancelAsynchRequestForArmor(piece.type());
+            }
+        }
+    }
+
+    private static boolean isGear(EquipmentTypeEntry type) {
+        return type == AKEquipmentTypes.SPELLBOOK.get() || BattlemageEquipment.armorPieces().stream().anyMatch(p -> p.type() == type);
+    }
+
+    /** Whether this battlemage holds (book) or wears (armor) a piece of {@code type} it may use. */
+    private boolean has(EquipmentTypeEntry type, int max) {
+        if (type == AKEquipmentTypes.SPELLBOOK.get()) {
+            return BattlemageEquipment.hasSpellbook(inventory(), max);
+        }
+        return BattlemageEquipment.armorPieces().stream().anyMatch(p -> p.type() == type && BattlemageEquipment.isWorn(inventory(), p, max));
     }
 
     private boolean inTower(EquipmentTypeEntry type, int max) {

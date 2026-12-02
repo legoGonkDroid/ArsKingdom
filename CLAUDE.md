@@ -65,7 +65,7 @@ matters from them is in this file (plan copies under `~/.claude/plans/` are stal
 ## Repository & releases
 - Git repo: `git@github.com:legoGonkDroid/ArsKingdom.git` (branch `main`, MIT license).
 - Release flow (same as ArsReSources):
-  1. Bump `mod_version` in `gradle.properties` and commit.
+  1. Bump `mod_version` in `gradle.properties`, add the release to `CHANGELOG.md`, and commit.
   2. `git tag -a v<version> -m ... && git push origin v<version>`.
   3. `.github/workflows/release.yml` checks that the tag matches `mod_version`, builds, runs the GameTests, and publishes
      the jar with `Kir-Antipov/mc-publish` to CurseForge (required: Ars Nouveau, Ars Deco, MineColonies, Structurize,
@@ -76,7 +76,8 @@ matters from them is in this file (plan copies under `~/.claude/plans/` are stal
 - Only `compat/ArsDecoBridge` may touch `lambdamagus.ars_deco.*` (not a public API).
 - No tinting, repainting or hue masks: colors come only from the native 16-dye textures
   (Ars `BASE_COLOR` on items, Ars Deco block dye).
-  Exception (user): the Orb's heart and the beam's rune circle are drawn in the kingdom's magelight color (`BeamGlyph.color`).
+  Exception (user): the Orb's heart, the beam's rune circle, the Heart Sword and the kingdom's casting circle are drawn in the kingdom's
+  magelight color (`BeamGlyph.color`). The kingdom style (below) recolors every particle it sets to the colony's (or school's) color.
 - Use Archwood Collective for every hut it provides; never ship a blueprint for one of those huts.
   Archwood Colonies is All Rights Reserved, but the user chose (2026-11-23) to use its blueprints as inspiration/basis for
   ours; re-check before any public release.
@@ -160,6 +161,24 @@ and must look like they belong in Archwood Collective, modelled on Archwood's bu
     claimed chunks, in a building or not (`source/SourceOverflow`; not Hearts or creative jars). Config `overflow_algorithm`
     (`OverflowAlgorithm`: `ROUND_ROBIN`, `NONE`; add a constant for a new one) and `overflow_per_jar` (1000). The keeper works until
     the jars are full too. Source that Ars pipes into a full Heart is refused, so relays can't loop it.
+  - **Workers' tithe (user, 2026-12-02):** workers doing their jobs feed the Heart a little source (`source/WorkTithe`). MineColonies has no
+    job event; every worker hut's statistics module is bumped by its AI per craft, harvest, placed block, delivery, kill..., so
+    `BuildingStatisticsModuleMixin` forwards those. Rates per stat id (the part before `;`) in `[work_tithe] rates` (`stat=source`, fractions
+    add up), times `multiplier`; unlisted stats (deaths, items used...) give nothing; the Sanctum itself is skipped; no bound Heart, no tally.
+    Each hut's tally flies every `interval_seconds` (5): a `SourceArc` packet (players within 160 blocks) draws a glowing mote in the
+    kingdom's color (`BeamGlyph.color`) from one of the hut's workers (else the hut) up 12-60 blocks and down into the Heart
+    (`client/SourceArcs`, landing burst and chime); the server adds it (`SourceOverflow.add`, so past a full Heart into the jars) after the
+    same flight time. Not launched while Heart and jars are full. In memory; server stop puts tallies and flights straight in.
+    Colony-level-only stats (farmer's `crops_harvested`, lumberjack's `trees_cut`, miner's `blocks_mined`) aren't seen, but those workers
+    also bump `item_obtained` on their hut for what they collect.
+  - **Kingdom Source Jar (user, 2026-12-02;** `heart/KingdomJar{Block,Tile,Item}`, `kingdom_source_jar`): like Ars Additions' Ender Source
+    Jar, but its source is the colony's Heart store, wherever it stands and in any dimension. The item binds by sneak-use on a Heart
+    (owner and officers, as the orb; `BOUND_HEART` component, kept in the drop by its loot table). It reads and writes `ColonySourceStore`
+    with the colony's capacity (as a bound Heart does, so it skips the crafters' FIFO queue); unbound, colony gone or no Heart: 0 / 0.
+    It never holds source itself: Ars copies a jar's amount into its drop and back on placement (`BLOCK_FILL_CONTENTS`), which would empty
+    the colony, so the tile reads only its own (empty) storage while Ars does that or saves (`componentsOnly`). Clients get the amount
+    in the update tag, re-sent once a second when it changed. Drawn with Ars's own jar models (item: the full jar). Recipe (proposal):
+    Enchanting Apparatus, source jar + 4 ender pearls, 2 gold blocks, source gem block, manipulation essence, 5,000 source.
   - It is an Ars Deco target by **reflection** into `DyeableArsBlocks` (canary gametest; fails soft to undyed). `HeartModel` must not
     override `getTextureResource`: Ars Deco swaps the texture there.
 - **Mage Towers** (red, blue, green, purple; levels 1-3, one battlemage per level). Battlemages are MineColonies guards: guard
@@ -179,6 +198,11 @@ and must look like they belong in Archwood Collective, modelled on Archwood's bu
   unlocks, Battlemage Damage/Mana, Colony Mana Flow/Well, Sanctum Efficiency/Capacity, Colony Heraldry. A hut is locked while some
   research grants `ars_kingdom:effects/<hut block>`. MineColonies has no research-finished event, so `ResearchEffects` polls.
 - **Heart Orb, Beam and Charge** (user, 2026-11-30 to 2026-12-01; branch `glyphs`). Balance confirmed by the user 2026-12-01.
+  - **House rules for every heart glyph (user, 2026-12-02)**, new ones included, unless the user decides otherwise for one:
+    it works with Charge; charging slows the caster (`OrbCasting.slow`, every charge); it destroys blocks by default and Sensitive stops
+    that; Sensitive is the only other augment allowed with Charge (a form allows more by overriding `HeartForm.goesWithCharge`, only
+    when the user says so for that form); its model/sprites are drawn in the colony's color (`BeamGlyph.color`). New forms extend
+    `orb/spell/HeartForm`, which gives Charge and these rules.
   - **Orb** (`orb/HeartOrbItem`, Curios slot `orb`): sneak-use on a Heart binds it (owner and officers only); binding also binds an
     unbound worn orb, since creative equip-by-use wears a copy. Keys (rebindable): Channel **H** hold to charge, Detonate **Y**, Cancel **O**.
     Each tier costs 5,000 x 1.5^tier of the colony's source and takes `tier_seconds` (0.5 s). `orb/OrbCasting` decides everything,
@@ -205,15 +229,78 @@ and must look like they belong in Archwood Collective, modelled on Archwood's bu
     mana goes when it fires. The held button repeats the cast every 4 ticks: `BeamCasts.onCast` cancels those, and
     `OrbCasting.isStaleRepeat` those of a charge that ended while still held. The client sends RELEASE_CAST when the use key is up or a
     screen opens; another item or slot releases server side. Known limit: casters on another key (Ars Zero's curio cast key) cancel at once.
+  - **Sword form glyph** (user, 2026-12-02; `orb/spell/MethodHeartSword`, `glyph_heart_sword`, tier 3, 150 mana; `orb/sword`): a sword in the
+    kingdom's color (without an orb, the spell's). With Charge it is held over the caster's head and grows with the tiers (half a tier-1
+    sword before tier 1); letting go swings it at once. Without Charge it swings at tier 1 straight away. The swing (`SwordSpell`) comes
+    from where the caster stands when it goes off, facing their yaw (pitch ignored): the first quarter brings the blade down from overhead
+    to the right, then it sweeps 180 degrees through the front to the left (`HeartSwordEntity.sweepAngle`). It cuts every block in the
+    swept half disc within `height` of the caster's middle (the two rows at their feet and chest at tier 1; never the floor), hits each
+    creature once with knockback, and resolves the rest of the spell on each creature (not on blocks). Blocks are queued and broken 384 a
+    tick, so a huge cut can finish after the swing. Per tier: damage 10+5t, length 4+2t, height 0.5+0.1t, swing 0.4+0.03t s, hardness
+    2+2.5t; Amplify +5 damage, Pierce +3 length, AOE +1 tier, Sensitive breaks nothing; no Extend Time (`[orb.sword]`, which also has the
+    cost: 5,000 x 1.5 per tier, as the orb). The block rules are the beam's (`orb/HeartBlockBreaker`, shared). `HeartSwordRenderer` draws
+    an original glowing blade from boxes, with a fading trail. Charge rules as for the Beam (`ChargeValidator` covers any `HeartForm`).
+    The orb's H key still casts the Beam.
+  - **Rain form glyph** (user, 2026-12-02; `orb/spell/MethodHeartRain`, `glyph_heart_rain`, tier 3, 150 mana; `orb/rain`): the kingdom's
+    casting circle `height` (30) blocks above where it was cast (`HeartRainEntity` sits at the cast point, so its sounds play by the
+    caster, and is drawn up there), growing with the tiers while it charges. Let go, it rains: `RainSpell` drops its projectiles evenly
+    over the circle's area for its duration, straight down. A drop (`HeartRainDrop`) is a subclass of Ars's `EntityProjectileSpell`, which
+    reports Ars's own entity type, so clients draw it as an ordinary spell projectile in the Projectile style (the kingdom's, colony
+    color, for a kingdom cast); only the server runs our part: its damage (hurt cooldown cleared before and after, so drops and the spell
+    all land), breaking the block it hits plus `blast_per_tier` around (after Ars handles the hit, then discarded so it can't dig a
+    shaft), and letting friends through. The rest of the spell (effects after the form) resolves on each hit. Charging raises radius,
+    drops, duration, speed and damage. Charged (and orb) casts rain by density (user, 2026-12-02: a bigger circle mustn't rain
+    sparser): 3.5+0.5t drops per 100 blocks of area per second, over the circle's area and duration, capped at `max_drops_per_second`
+    (100, reached about tier 10, after which it does thin out again); uncharged casts keep a fixed count, 12+6t (`[orb.rain]`: radius 5+1.5t, speed 0.6+0.1t blocks/tick, damage 4+1.5t,
+    hardness 2+2.5t; Amplify +2 damage, Extend Time +2 s at the same drops a second, Accelerate +0.3 speed, AOE +1 tier, Sensitive). Its
+    style entry `HeartRainTimeline` (release particles and sound, our `rain_release`; particles round the rim; impact); the editor shows
+    the Projectile entry on the Heart spells tab too (the same entry as the battlemages'). Recipe (proposal): source gem block,
+    dispenser, water and air essence, arrow. Gametests open the circle just above their mark: the test framework roofs each test with
+    barriers.
+  - Forms share `orb/spell/HeartForm` (cast dispatch, Charge, addon augments); a charged cast keeps its form's `HeartGlyph`
+    (`OrbCasting.startCharged(player, form, ...)`, `HeartGlyph.fireCharged`); uncharged casts of both forms live in `BeamCasts`; the
+    sounds play from any `HeartFocus` entity.
   - **Sounds** (user, 2026-12-01: louder as it charges, never deafening): original, synthesized by `tools/gen_orb_sounds.py` (needs
     `oggenc`) into `sounds/orb/`: charge hum loop, tier chime (higher each tier), fire burst, beam crackle loop, cancel fizzle. Volume
     `HeartBeamEntity.loudness(tier)`: 0.3 at tier 0 up to 1.0 at tier 10, never more (over 1 only carries further); the files peak at
-    about half scale. Loops and chimes are played by each client from the beam entity's synced `TIER`/`LENGTH`
+    about half scale. The sword reuses the charge hum, chimes and cancel; its swing (`swing.ogg`) plays deeper the bigger the sword
+    (pitch 1.3 down to 0.6 at tier 10). `tools/gen_orb_sounds.py <name>` writes only that sound: oggenc's output differs between
+    runs, so regenerating all of them would change the approved files. Loops and chimes are played by each client from the entity's synced `TIER`/`LENGTH`
     (`client/orb/BeamSounds`); the cancel fizzle by the server in `OrbCasting.end`. Players sound category; heard 24 blocks (charge),
     32 (beam).
   - Recipes (user kept them, 2026-12-01): Orb at the Enchanting Apparatus (10,000 source); Beam and Charge at the Scribe's Table.
+    Sword (proposal): source gem block, diamond sword, 2 iron blocks, air essence.
   - Config: `[orb]` `tier_seconds` 0.5, `friendly_fire`; `[orb.beam]` per-tier values, `extend_seconds` 2, `amplify_damage` 3,
     `pierce_range` 8, `destroys_blocks`, `destroys_block_entities` false, `drops` false, `spares_own_colony` true.
+- **Kingdom Style** (user, 2026-12-02; Sanctum tab `ars_kingdom_style`, package `style/`): Ars Nouveau's spellbook style page plus Ars
+  Zero's casting-circle page for the whole kingdom. Decisions (user): kingdom-owned spells only (battlemages, Heart glyph and orb casts by a
+  player wearing an orb bound to the kingdom, the colony's lights; players' own spellbook spells keep their book's style); the circle for
+  Heart glyphs only; owner and officers edit; an Ars-style book screen. Color controls are hidden and ignored: `KingdomStyles.recolor`
+  re-encodes timelines and paints every `particleColor` (tint on), giving a particle choice without a type a glow, so any timeline type works.
+  - Data: `KingdomStyle(TimelineMap, CircleStyle, version)` per colony in `ArsKingdomSavedData` (`colony_style`, plain NBT as Ars's light
+    tiles use), cached per version; `forgetColony` drops it. `StyleEdit` packet (managers only, `BoundHeart.mayUse`) bumps the version,
+    the colony's dye version (so unloaded chunks re-sweep on load) and queues its loaded chunks. `CircleStyle.of` clamps a client's values.
+  - Battlemages: `SchoolSpells.get/heal(…, colony)` use the kingdom's Projectile/Self entries in the school's color (cache per colony and
+    version); unchanged while the kingdom keeps Ars's defaults (version 0).
+  - Lights: `ColonyDyer` gives the lights it owns the kingdom's Light timeline (`ArsLightBridge.applyStyle`/`hasStyle`), and, when the
+    colony colors no lights (Dark Purple, or the rule off), its lights still in Ars's purple get the style in that purple (user,
+    2026-12-02: huts must get the style when built; their lights come through the construction sweep, `builtHutLights` gametest). Those
+    purple ones aren't recorded, so they keep the style if they leave the colony. The codec stores a
+    0 color channel as 1, so `applyStyle` sets the exact color after loading, or the dye would take the light for a player's.
+  - Heart casts: `HeartForm` restyles a kingdom cast's context (`KingdomStyles.styleCast`: style and color) so later effects follow;
+    `HeartLook` gives the Beam and Sword their style entries (`HeartBeamTimeline`, `HeartSwordTimeline` in Ars's timeline registry, so
+    players' own books show them too): spawn particles + fire sound, trail, impact particles + sound, played server side (Ars emitters).
+    Their default sounds are ours, registered as Ars spell sounds (`HeartSpellSounds`); the server plays them with the tier's loudness and
+    pitch (the clients no longer play the fire/swing one-shot). Charge hum, chimes, loops and the cancel fizzle are unchanged.
+  - Circle: `HeartFocus.setCircle` syncs `CircleStyle` + the first effect's school (auto symbol) to the beam and sword entities.
+    `client/orb/KingdomCircle` draws Ars Zero's installed `geo/arcane_circle.geo.json` with GeckoLib (resources read at runtime, never
+    shipped; `compat/ArsZeroBridge` names them), hiding bones not picked, turning at the style's speed, fading in, colony color. The Sword's
+    circle lies under the caster's feet. Without Ars Zero: our drawn circle, and the tab hides the circle editor.
+  - Editors (`client/style`): `KingdomStyleScreen extends BaseBook` with Ars's `PropWidgetList` (fields via the client accessor mixin
+    `PropWidgetListAccessor`), property editors and `ParticlePreviewWidget` (previews in the kingdom's color); tabs: Battlemages, Magelights
+    and sconces, Heart spells, Effects in Heart spells. `KingdomCircleScreen` (our own, modelled on Ars Zero's page). Needs Nuggets
+    (`nuggets_version`, Ars's GUI library) on the classpath. We use Ars's GUI classes, never copy them (Ars is LGPL/GPL).
+  - Dev client: Ars Zero needs Ars Elemental (and TerraBlender); copy both from MagicMod into `run/mods` only for a visual check.
 - **Built, then removed by the user (don't bring back):** Wilden raids (2026-11-29), the Arcanist Workshop (2026-11-30; its
   spellbooks went to the Artificer).
 
@@ -226,31 +313,84 @@ and must look like they belong in Archwood Collective, modelled on Archwood's bu
 - A guard's `START_WORKING` goes straight to `DECIDE` without walking, so an unequipped battlemage walks to its tower in `decide`.
 - MineColonies only counts ingredients in the hut and the worker's inventory: anything on a machine looks missing and fails the
   order, hence recovering leftovers first and waiting for coworkers.
+- **A Mage Tower's battlemages share its inventory, and MineColonies' building resolver completes a gear request from any matching piece in
+  the building** (it doesn't count other open requests), so one delivered robe completed every coworker's robe request (user's bug,
+  2026-12-02: level 3 tower, some mages kept asking, one delivery cleared the others' requests). `EntityAIBattlemage.settleCompletedRequests`
+  accepts a completed gear request once the mage has the piece or none is left in the tower (so it asks again), and cancels open requests
+  for pieces it already has.
+- **Colony ids are per dimension** (MineColonies allows other-dimension colonies by default, and each dimension counts from 1), so an
+  Overworld and a Nether colony can both be #1. In-memory maps are keyed by `colony/ColonyKey` (dimension + id), never by the bare id
+  (2026-12-02 multiplayer audit: shared ids merged two colonies' `SourceDraw` queues, so one colony's waiting worker could stall the
+  other's crafters, and made `ResearchEffects`' Heraldry poll re-sweep both colonies every 5 s). Saved data is per dimension already.
+- **Battlemage targets = `AbstractEntityAIGuard.isAttackableTarget` only** (`BattlemageCombatAI.isEnemy`). The Druid's extra rules
+  (players hurt by a mob in the last 30 s, anything with a threat target) are for its buffs; copied into the battlemage they made it lock
+  onto colony members (each cast renewed the player's hurt time, and the fallback bolt hit them). `doAttack` also refuses friends.
+- Citizen status icons must be real icons: Ars item textures like `spellbook_purple.png` are 3D model sheets. Ours come from
+  `tools/gen_status_icons.py` (32x32, as MineColonies').
 - Raiders are invulnerable until their raid starts (`setInvulnerable(false)` in tests).
 - A saved server config keeps its old value when a default changes: update MagicMod's and `run/`'s configs too.
 - `ArsDecoBridge.clear` must also clear the block entity's color: Ars Deco's own `clear` doesn't.
 - Structurize can't merge style packs (same name replaces), hence our own pack next to Archwood Collective.
 - Don't let hoppers or other mods pull items out of a hall's machines mid-craft.
+- **Ars Nouveau is compiled from the CurseForge release MagicMod runs** (`ars_nouveau_curse`, CurseMaven), not Ars's maven: its maven builds
+  are per commit and differ from the release (2026-12-02: `PropWidgetList` and `ParticlePreviewWidget` had other signatures, and a mixin
+  accessor that compiled crashed the game when the style screen opened). When MagicMod updates Ars, update that file id. Mixin accessors
+  into Ars only fail when the class loads: open the screen in the dev client.
+- **Ars's codec saves a 0 color channel as 1** (user's bug, 2026-12-02: styled magelights stopped following a team color change). A light
+  styled in orange, magenta, yellow, lime or black read back 1 off after a chunk reload, looked like a player's and lost its record.
+  `ArsLightBridge.color` now snaps colors within 1 per channel to the dye (or Ars purple), and `lostDye` lets `ColonyDyer` take back
+  lights showing that mark (sweep version 5 re-sweeps colonies). Side effect: a player's light in such an exact dye color is taken
+  over after a reload. Gametest `styledLightsFollowColor` runs every dye through a save and load.
 - Curios' `findFirstCurio` answers from a cache (its second argument is the cache key): read the slot's stacks handler instead.
 - A glyph's config file keeps the limits it was made with, so new default limits don't reach existing installs: enforce must-have rules
   in code (as `ChargeValidator` does). Ars's invalid combos cover the whole spell, not one form.
 
 ## Current state (update this section whenever you stop working)
-_Last updated 2026-12-01._
-- Branch **`main`** (`structure-rework` was merged on 2026-11-30). Release 0.0.2 was tagged the same day; in-game tests below were
-  still open at the time.
-- **Heart Orb, Beam and Charge** (see "What's in the mod"): built on branch **`glyphs`** (workspace `structure.json` points at it),
-  committed 2026-12-01, not pushed. All in-game tests passed (user, 2026-12-01); balance confirmed. MagicMod's Put Mana In `ratio` is back to `1.0`.
+_Last updated 2026-12-02._
+- Branch **`main`**. Release **0.0.3** tagged 2026-12-02 (`glyphs` merged into `main`: Heart Orb, Beam, Sword, Rain, Charge,
+  Kingdom Style, workers' tithe, Kingdom Source Jar; see `CHANGELOG.md`). The in-game tests below were still open at the time.
+  Add each release's changes to `CHANGELOG.md`.
+- **Heart Orb, Beam and Charge:** all in-game tests passed (user, 2026-12-01); balance confirmed.
   - [ ] Test the new Orb model: the heart shows the kingdom's color (and Ars purple unbound), and changes when the team color does.
   - [x] Test the sounds (user, 2026-12-01: levels fine, sound good): hum and chimes while charging, louder each tier but comfortable at tier 10+; burst and crackle on firing;
     fizzle on cancel; a Beam spell without Charge; a second player hears them.
-  - [ ] TODO (user, 2026-11-30): Source Sanctum settings for styling the beam and the village's magelights.
-  - Then, when the user asks: commit and push `glyphs`, merge to `main`, set `structure.json` back to `main`, bump the version and tag
-    (Curios is now a required dependency; the release workflow lists it).
-- The rest of the planned work is built; 112 gametests pass. A founded colony clears our data for its id (user, 2026-11-30: ids are reused). The gametest world (`run/world`) outlives a run: colonies a failed test leaves
+  - **Heart Sword** (user, 2026-12-02): released in 0.0.3.
+  - [ ] **REVERT when the sword is done (user, 2026-12-02):** MagicMod `minecraft/config/put_mana_in-common.toml` `ratio` back to `1.0`
+    (set to the maximum, 1.7976931348623157E308, so one click fills a jar while testing). Don't commit it in MagicMod meanwhile.
+  - **Heart Rain** (user, 2026-12-02): released in 0.0.3.
+  - [ ] Test the Rain: the circle 30 blocks up growing while charging (slowed); the rain over its area, drops in the kingdom's projectile
+    style and color, damage, blocks broken (none with Sensitive or on your own land), friends spared, Harm or another effect on each hit;
+    more, faster, longer and harder with tiers; the release sound; uncharged casts with augments; balance; recipe.
+  - [ ] Test the Sword: held overhead and growing while charging; swing direction and arc; blocks cut (and none with Sensitive, none on
+    your own colony's land); damage and knockback; Harm or another effect on each creature; color with and without an orb; the swing
+    sound deeper for bigger swords; balance; recipe.
+  - **Kingdom Style tab** (user, 2026-12-02; covers the 2026-11-30 TODO for styling the beam and magelights): released in 0.0.3.
+  - [ ] Test the Style tab: editing as owner/officer (Save, Clear, previews), read-only for others; battlemage attacks and heals restyled in
+    their school's color; magelights and sconces restyled in loaded and unloaded chunks and in newly built or upgraded huts, player-colored ones left alone; Heart Beam/Sword
+    sounds, particles and circle (rings, symbol, speed, fade) for a kingdom cast, and a player's own Beam keeping its book's style.
+- The rest of the planned work is built; 132 gametests pass. A founded colony clears our data for its id (user, 2026-11-30: ids are reused). The gametest world (`run/world`) outlives a run: colonies a failed test leaves
   behind don't load again (no profile cache), but our saved data for their ids stays, and MineColonies reuses the ids. Long tests must
   delete their colony on failure too (`OrbTests.Setup.check`); helpers call `forgetColony` on a new colony (this was `builtHeartBinds`). Colonies of
   tests running side by side own each other's land: a test that depends on owning its land needs its own `batch`. FTB Quests integration is paused (`docs/future-additions.md`).
+
+- [ ] Test the Kingdom Source Jar (user, 2026-12-02): bind its item on the Heart (refused for non-officers), place it far
+  away and in another dimension; it shows the Heart's amount and fill, relays and machines fill and drain the Heart through it, breaking
+  it keeps the binding and leaves the Heart's source alone; recipe.
+
+- [ ] Test the styled-light color fix (user's bug, 2026-12-02): change the team color and every magelight and sconce follows, including ones
+  that stopped following (they're taken back on the first load after updating), and again after leaving and coming back.
+
+- [ ] Test the workers' tithe (user, 2026-12-02): motes rise from working citizens (crafters, farmers, builders, couriers...)
+  and fall into the Heart with a chime, the Heart's amount going up as each lands; nothing without a bound Heart; past a full Heart the jars
+  fill; balance of `[work_tithe] rates` (defaults are a first guess).
+
+- [ ] Test the battlemage gear fix (user's bug, 2026-12-02): a level 3 Mage Tower with three battlemages gets every mage fully equipped
+  from separate deliveries, no request vanishes from a mage that still lacks the piece, and the "unequipped" icon over their heads draws
+  as a small purple book with a red badge.
+
+- [ ] Test the multiplayer fixes (2026-12-02 audit; in 0.0.3): with two players, a colony member hurt by a zombie near a Mage Tower
+  is never targeted and the battlemages fight the zombie; with colonies in the Overworld and the Nether, both colonies' Artificers and
+  Imbuers keep crafting from their own Heart.
 
 **Final in-game tests (the user ticks these):**
 - [ ] Sanctum: a level 1 upgrades in place to level 5; nothing outside the inner 29x29 changes before level 4; each level looks right.

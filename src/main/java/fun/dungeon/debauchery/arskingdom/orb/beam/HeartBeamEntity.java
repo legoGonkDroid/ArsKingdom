@@ -1,6 +1,11 @@
 package fun.dungeon.debauchery.arskingdom.orb.beam;
 
+import fun.dungeon.debauchery.arskingdom.orb.HeartFocus;
 import fun.dungeon.debauchery.arskingdom.registry.AKEntities;
+import fun.dungeon.debauchery.arskingdom.registry.AKSounds;
+import net.minecraft.sounds.SoundEvent;
+import fun.dungeon.debauchery.arskingdom.style.CircleStyle;
+import fun.dungeon.debauchery.arskingdom.style.CircleSync;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -16,13 +21,15 @@ import net.minecraft.world.phys.Vec3;
  * What players see of the beam: the rune circle at the point where charging started, and the beam itself once it fires. It decides
  * nothing (the caster's session does) and is never saved. It points wherever its caster looks.
  */
-public class HeartBeamEntity extends Entity {
+public class HeartBeamEntity extends Entity implements HeartFocus {
     /** The rune circle's radius over the beam's. */
     public static final float CIRCLE_SCALE = 1.1F;
     /** The circle and the beam start this far from the charge point, so a caster still standing there sees them. */
     public static final float BASE_OFFSET = 1.0F;
     private static final EntityDataAccessor<Integer> CASTER = SynchedEntityData.defineId(HeartBeamEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> COLOR = SynchedEntityData.defineId(HeartBeamEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<CompoundTag> CIRCLE = SynchedEntityData.defineId(HeartBeamEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<String> SCHOOL = SynchedEntityData.defineId(HeartBeamEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Float> RADIUS = SynchedEntityData.defineId(HeartBeamEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> LENGTH = SynchedEntityData.defineId(HeartBeamEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> TIER = SynchedEntityData.defineId(HeartBeamEntity.class, EntityDataSerializers.INT);
@@ -63,7 +70,7 @@ public class HeartBeamEntity extends Entity {
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(CASTER, 0).define(COLOR, 0xFFFFFF).define(RADIUS, 0F).define(LENGTH, 0F).define(TIER, 0);
+        builder.define(CASTER, 0).define(COLOR, 0xFFFFFF).define(CIRCLE, new CompoundTag()).define(SCHOOL, "").define(RADIUS, 0F).define(LENGTH, 0F).define(TIER, 0);
     }
 
     /** Server: the direction for clients that don't know the caster. */
@@ -94,13 +101,37 @@ public class HeartBeamEntity extends Entity {
         entityData.set(LENGTH, length);
     }
 
-    /** The tier reached (0 until the first). */
+    @Override
     public int tier() {
         return entityData.get(TIER);
     }
 
     public void setTier(int tier) {
         entityData.set(TIER, tier);
+    }
+
+    @Override
+    public boolean fired() {
+        return length() > 0;
+    }
+
+    @Override
+    public SoundEvent firingLoop() {
+        return AKSounds.BEAM_LOOP.get();
+    }
+
+    @Override
+    public void setCircle(CircleStyle style, String school) {
+        entityData.set(CIRCLE, CircleSync.encode(style));
+        entityData.set(SCHOOL, school);
+    }
+
+    public CircleStyle circle() {
+        return CircleSync.decode(entityData.get(CIRCLE));
+    }
+
+    public String school() {
+        return entityData.get(SCHOOL);
     }
 
     public int color() {

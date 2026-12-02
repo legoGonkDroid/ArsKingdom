@@ -9,7 +9,8 @@ import net.minecraft.resources.ResourceLocation;
  */
 public final class BattlemageStatus {
     public static final VisibleCitizenStatus UNEQUIPPED = new VisibleCitizenStatus(
-            ResourceLocation.fromNamespaceAndPath("ars_nouveau", "textures/item/spellbook_purple.png"),
+            // Our own icon (tools/gen_status_icons.py): Ars's spellbook textures are 3D model sheets, not icons.
+            ResourceLocation.fromNamespaceAndPath("ars_kingdom", "textures/icons/battlemage_unequipped.png"),
             "com.ars_kingdom.gui.visiblestatus.unequipped", true);
 
     private BattlemageStatus() {
